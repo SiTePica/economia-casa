@@ -1,7 +1,7 @@
 -- =============================================================
 -- Economía de casa · esquema de la base de datos (Supabase)
 -- Estado final tras las migraciones: esquema_inicial,
--- mover_es_miembro_a_esquema_privado, varias_casas y permitir_metas.
+-- mover_es_miembro_a_esquema_privado, varias_casas, permitir_metas y permitir_huchas.
 -- Sirve para entender la estructura o recrearla en otro proyecto.
 -- =============================================================
 
@@ -26,7 +26,7 @@ create index miembros_hogar_idx on public.miembros (hogar_id);
 -- Cada fila es un "documento" de una colección (col).
 create table public.docs (
   hogar_id uuid not null references public.hogares(id) on delete cascade,
-  col text not null check (col in ('ingresos','gastos','ahorros','deudas','pagos','config','metas')),
+  col text not null check (col in ('ingresos','gastos','ahorros','deudas','pagos','config','metas','huchas')),
   id text not null,
   data jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now(),

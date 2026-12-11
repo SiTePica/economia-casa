@@ -91,7 +91,9 @@ main{padding:20px 0 120px}
 .both{margin-top:16px}
 .kv{display:grid;gap:10px;margin-top:12px}
 .kv div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:10px}
-.kv em{font-style:normal;font-weight:600;white-space:nowrap;text-align:right}
+.kv em{font-style:normal;font-weight:600;text-align:right;flex:none;max-width:60%}
+.kv em .ln{display:block;white-space:nowrap}
+.kv>div>span{flex:1 1 auto}
 .btn{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}
 .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.ok{background:var(--green);border-color:var(--green);color:#062b2a}
@@ -308,9 +310,9 @@ function renderResumen(r){
   const vsel=S.view?`<div class="vsel" role="group" aria-label="Ver">${viewsList().map(([v,c])=>`<button class="fil" data-vsel="${v}" aria-pressed="${v===S.view}"><i class="dot" style="background:${c}"></i>${v}</button>`).join('')}</div>`:'';
   return `${pick}${vsel}<div class="grid">${P.map(p=>personCard(p,r.p[p])).join('')}</div>
   <div class="grid both"><section class="card ${mh('Los dos')}"><div class="head"><h2>Los dos</h2></div><div class="kv">
-  <div><span>Alquiler (automático)</span><em>${esc(eur(r.rent))}${r.rent?' · '+esc(eur(r.rent/2))+' cada uno':''}</em></div>
-  <div><span>A la cuenta común (fijos)</span><em>${P.map(p=>p+' '+esc(eur(r2(r.p[p].ing*num(S.cfg.pf)/100)))).join(' · ')}</em></div>
-  <div><span>Deudas conjuntas al mes</span><em>${esc(eur(r.deuComun))}${r.deuComun?' · '+esc(eur(r.deuComun/2))+' cada uno':''}</em></div>
+  <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent?'<span class="ln rs">'+esc(eur(r.rent/2))+' cada uno</span>':''}</em></div>
+  <div><span>A la cuenta común (fijos)</span><em>${P.map(p=>'<span class="ln">'+esc(p)+' '+esc(eur(r2(r.p[p].ing*num(S.cfg.pf)/100)))+'</span>').join('')}</em></div>
+  <div><span>Deudas conjuntas al mes</span><em><span class="ln">${esc(eur(r.deuComun))}</span>${r.deuComun?'<span class="ln rs">'+esc(eur(r.deuComun/2))+' cada uno</span>':''}</em></div>
   <div><span>Hucha conjunta este mes</span><em>${esc(eur(r.hucha))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].ing*num(S.cfg.pac)/100),0)))}</em></div>
   <div><span>${esc(debt)}</span><em>${Math.abs(d)<0.005?'':settled?'Saldado':''}</em></div></div>
   ${Math.abs(d)<0.005?'':`<div class="acts"><button class="btn ${settled?'':'ok'}" id="saldar">${settled?'Marcar como pendiente':'Marcar como saldado'}</button></div>`}</section>

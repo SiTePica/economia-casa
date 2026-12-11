@@ -78,6 +78,7 @@ main{padding:20px 0 120px}
 .chip{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--mist);white-space:nowrap}
 .chip.bad{background:color-mix(in srgb,var(--coral) 22%,transparent)}
 .inc{margin:12px 0 10px;color:var(--soft);font-size:15px}
+.inc .rs{display:block;margin-top:2px}
 .inc b{color:var(--ink);font:700 28px "Space Grotesk",sans-serif;display:block;letter-spacing:-.02em}
 .split{display:flex;height:22px;border-radius:7px;overflow:hidden;background:var(--mist);margin-bottom:14px}
 .split i{display:block;height:100%}
@@ -291,19 +292,19 @@ function calc(m){
   for(const p of P){
     const part=x=>x.deQuien===p?num(x.importe):x.deQuien==='Común'?num(x.importe)*sh[p]:0;
     const by=t=>G.filter(x=>x.tipo===t&&x.categoria!=='Deudas').reduce((s,x)=>s+part(x),0);
-    const ing=sum(I.filter(x=>x.persona===p))+extra/2;
+    const nom=sum(I.filter(x=>x.persona===p&&x.tipo==='Nómina')),otros=sum(I.filter(x=>x.persona===p&&x.tipo!=='Nómina'))+extra/2,ing=nom+otros;
     const alq=rent*sh[p],fijo=alq+by('Fijo'),pers=by('Personal'),ocio=by('Ocio');
     const ahCol=sum(A.filter(x=>x.quien===p&&isCol(x.tipo))),ahMet=sum(A.filter(x=>x.quien===p&&x.tipo==='Metas')),ahI=sum(A.filter(x=>x.quien===p&&x.tipo==='Inversión')),ahP=sum(A.filter(x=>x.quien===p&&x.tipo==='Personal'));
     const deuP=G.filter(x=>x.categoria==='Deudas'&&x.deQuien===p).reduce((t,x)=>t+num(x.importe),0);
     const deuC=G.filter(x=>x.categoria==='Deudas'&&x.deQuien==='Común').reduce((t,x)=>t+num(x.importe)*sh[p],0);
     const libre=pers+ocio+ahP+ahI+deuP,sobraRaw=ing-fijo-deuP-deuC-pers-ocio-ahCol-ahMet-ahP-ahI,sobra=r2(sobraRaw);
     let est='Bien',bad=false;
-    if(!ing){est='Faltan ingresos'}
-    else if(r2(fijo)>r2(ing*c.pf/100)){est='Fijos por encima del '+c.pf+'%';bad=true}
-    else if(r2(libre)>r2(ing*num(c.pli)/100)){est='Libre por encima del '+c.pli+'%';bad=true}
-    else if(r2(ahCol)<r2(ing*num(c.pcol)/100)){est='Falta para el colchón';bad=true}
-    else if(r2(ahMet)<r2(ing*num(c.pmet)/100)){est='Falta para metas';bad=true}
-    r.p[p]={ing,alq,fijo,pers,ocio,ahCol,ahMet,ahP,ahI,libre,sobra,sobraRaw,est,bad,deuP,deuC};
+    if(!nom){est='Falta la nómina'}
+    else if(r2(fijo)>r2(nom*c.pf/100)){est='Fijos por encima del '+c.pf+'%';bad=true}
+    else if(r2(libre)>r2(nom*num(c.pli)/100+otros)){est='Libre por encima del '+c.pli+'%';bad=true}
+    else if(r2(ahCol)<r2(nom*num(c.pcol)/100)){est='Falta para el colchón';bad=true}
+    else if(r2(ahMet)<r2(nom*num(c.pmet)/100)){est='Falta para metas';bad=true}
+    r.p[p]={ing,nom,otros,alq,fijo,pers,ocio,ahCol,ahMet,ahP,ahI,libre,sobra,sobraRaw,est,bad,deuP,deuC};
   }
   const adL=G.filter(x=>x.deQuien==='Común'&&x.pagadoPor===P[0]).reduce((s,x)=>s+num(x.importe)*sh[P[1]],0);
   const adE=G.filter(x=>x.deQuien==='Común'&&x.pagadoPor===P[1]).reduce((s,x)=>s+num(x.importe)*sh[P[0]],0);
@@ -330,11 +331,11 @@ function planRow(color,label,pct,plan,real,kind){
   return `<div class="row"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(plan))}<small class="pct"> · ${esc(pct)}%</small></em></div><div class="meter"><i style="width:${plan>0?Math.min(100,real/plan*100):0}%;background:${over?'var(--coral)':color}"></i></div><div class="rs ${over?'over':''}">${info}</div></div>`;
 }
 function personCard(p,x){
-  const c=S.cfg,ing=x.ing||1,w=v=>Math.max(0,v/ing*100),pl=pc=>r2(x.ing*num(pc)/100);
+  const c=S.cfg,ing=x.ing||1,w=v=>Math.max(0,v/ing*100),pl=pc=>r2(x.nom*num(pc)/100);
   return `<section class="card ${mh(p)}"><div class="head"><div class="who"><i class="dot" style="background:${COL[p]}"></i><h2>${p}</h2></div><span class="chip ${x.bad?'bad':''}">${esc(x.est)}</span></div>
-  <div class="inc">Nómina del mes<b>${esc(eur(x.ing))}</b></div>
+  <div class="inc">Nómina del mes<b>${esc(eur(x.nom))}</b>${x.otros?`<span class="rs">+ ${esc(eur(x.otros))} de otros ingresos, que van enteros a tu libre</span>`:''}</div>
   <div class="split" aria-hidden="true"><i style="width:${w(x.fijo)}%;background:var(--fijo)"></i><i style="width:${w(x.deuP+x.deuC)}%;background:var(--deu)"></i><i style="width:${w(x.ahCol)}%;background:var(--aho)"></i><i style="width:${w(x.ahMet)}%;background:var(--met)"></i><i style="width:${w(x.pers+x.ocio)}%;background:var(--ocio)"></i><i style="width:${w(x.ahP)}%;background:var(--ahp)"></i><i style="width:${w(x.ahI)}%;background:var(--inv)"></i></div>
-  ${x.ing?'':'<p class="empty" style="margin:0 0 12px">Apunta la nómina en + Ingreso para ver tu reparto.</p>'}
+  ${x.nom?'':'<p class="empty" style="margin:0 0 12px">Apunta la nómina en + Ingreso (tipo Nómina) para ver tu reparto.</p>'}
   <div class="side" role="group" aria-label="Ver">${[['comun','Lo común'],['personal','Lo personal']].map(([k,l])=>`<button data-side="${k}" aria-pressed="${(S.side||'comun')===k}">${l}</button>`).join('')}</div>
   ${S.side==='personal'?panelPersonal(x,pl):panelComun(x,pl)}
   </section>`;
@@ -357,7 +358,7 @@ function panelComun(x,pl){
   <div class="kv" style="margin-top:12px"><div><span><i class="sq" style="background:var(--deu)"></i>Deudas conjuntas (tu parte)</span><em>${esc(eur(x.deuC))}</em></div></div>`;
 }
 function panelPersonal(x,pl){
-  const c=S.cfg,lib=pl(c.pli),bar=(color,label,v)=>`<div class="mini"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(v))}</em></div><div class="meter"><i style="width:${lib>0?Math.min(100,v/lib*100):0}%;background:${color}"></i></div></div>`;
+  const c=S.cfg,lib=r2(pl(c.pli)+x.otros),bar=(color,label,v)=>`<div class="mini"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(v))}</em></div><div class="meter"><i style="width:${lib>0?Math.min(100,v/lib*100):0}%;background:${color}"></i></div></div>`;
   return `<div class="tiles">
   ${tile('var(--ocio)','Libre',x.libre,lib,'gasto')}
   </div>
@@ -366,7 +367,7 @@ function panelPersonal(x,pl){
   ${bar('var(--ahp)','Ahorro personal',x.ahP)}
   ${bar('var(--inv)','Inversión',x.ahI)}
   ${bar('var(--deu)','Deudas personales',x.deuP)}
-  <p class="rs">Tu libre es tu ${esc(String(c.pli))}% de la nómina: lo que queda después de la cuenta común, el colchón y las metas. De ahí salen tus gastos, tu ahorro personal, tu inversión y tus deudas.</p>`;
+  <p class="rs">Tu libre es tu ${esc(String(c.pli))}% de la nómina (lo que queda después de la cuenta común, el colchón y las metas)${x.otros?', más '+esc(eur(x.otros))+' de otros ingresos':''}. De ahí salen tus gastos, tu ahorro personal, tu inversión y tus deudas.</p>`;
 }
 
 const viewsList=()=>[['Los dos','var(--fijo)','Fijos, cuentas comunes y en qué se va el dinero'],[P[0],'var(--luis)','Su nómina y sus apartados'],[P[1],'var(--estela)','Su nómina y sus apartados']];
@@ -384,10 +385,10 @@ function renderResumen(r){
   <div><span>Reparto de comunes</span><em>${P.map(p=>'<span class="ln">'+esc(p)+' '+pct(r.sh[p])+'</span>').join('')}</em></div>
   ${r.sh.modo==='falta'?'<p class="rs" style="margin:-4px 0 6px">A medias hasta que estén las dos nóminas del mes.</p>':''}
   <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent?(r.sh.modo==='nomina'?P.map(p=>'<span class="ln rs">'+esc(p)+' '+esc(eur(r.rent*r.sh[p]))+'</span>').join(''):'<span class="ln rs">'+esc(eur(r.rent/2))+' cada uno</span>'):''}</em></div>
-  <div><span>A la cuenta común (fijos)</span><em>${P.map(p=>'<span class="ln">'+esc(p)+' '+esc(eur(r2(r.p[p].ing*num(S.cfg.pf)/100)))+'</span>').join('')}</em></div>
+  <div><span>A la cuenta común (fijos)</span><em>${P.map(p=>'<span class="ln">'+esc(p)+' '+esc(eur(r2(r.p[p].nom*num(S.cfg.pf)/100)))+'</span>').join('')}</em></div>
   <div><span>Deudas conjuntas al mes</span><em><span class="ln">${esc(eur(r.deuComun))}</span>${r.deuComun?(r.sh.modo==='nomina'?P.map(p=>'<span class="ln rs">'+esc(p)+' '+esc(eur(r.deuComun*r.sh[p]))+'</span>').join(''):'<span class="ln rs">'+esc(eur(r.deuComun/2))+' cada uno</span>'):''}</em></div>
-  <div><span>Colchón este mes</span><em>${esc(eur(r.colchon))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].ing*num(S.cfg.pcol)/100),0)))}</em></div>
-  <div><span>Metas este mes</span><em>${esc(eur(r.metas))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].ing*num(S.cfg.pmet)/100),0)))}</em></div>
+  <div><span>Colchón este mes</span><em>${esc(eur(r.colchon))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].nom*num(S.cfg.pcol)/100),0)))}</em></div>
+  <div><span>Metas este mes</span><em>${esc(eur(r.metas))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].nom*num(S.cfg.pmet)/100),0)))}</em></div>
   <div><span>Colchón y metas en ${esc(r.anyo)}</span><em>${esc(eur(r.anual))}</em></div>
   <div><span>${esc(debt)}</span><em>${Math.abs(d)<0.005?'':settled?'Saldado':''}</em></div></div>
   ${Math.abs(d)<0.005?'':`<div class="acts"><button class="btn ${settled?'':'ok'}" id="saldar">${settled?'Marcar como pendiente':'Marcar como saldado'}</button></div>`}</section>

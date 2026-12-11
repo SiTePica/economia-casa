@@ -104,9 +104,9 @@ main{padding:20px 0 120px}
 }
 @media(min-width:1600px){
   .wrap{max-width:1760px}
-  .resumen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
-  .resumen>.grid{display:contents}
-  .resumen .both{margin-top:0}
+  .resumen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+  .resumen>.grid:not(.both){display:contents}
+  .resumen>.both{display:flex;flex-direction:column;gap:16px;margin-top:0}
 }
 @media(min-width:2100px){.wrap{max-width:2240px}}
 .btn{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}

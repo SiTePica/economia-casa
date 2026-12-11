@@ -91,16 +91,24 @@ main{padding:20px 0 120px}
 .both{margin-top:16px}
 .kv{display:grid;gap:10px;margin-top:12px}
 .kv div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:10px}
-.kv em{font-style:normal;font-weight:600;white-space:nowrap;text-align:right}
+.kv em{font-style:normal;font-weight:600;white-space:nowrap;text-align:right;flex:none}
 .kv em .ln+.ln::before{content:' · '}
 .kv em .ln.rs{font-size:inherit;color:inherit}
-@media(max-width:699px){
+.card{container-type:inline-size}
+.kv>div>span{flex:1 1 auto}
+@container (max-width:400px){
   .kv em{white-space:normal;flex:none;max-width:60%}
   .kv em .ln{display:block;white-space:nowrap}
   .kv em .ln+.ln::before{content:none}
   .kv em .ln.rs{font-size:14px;color:var(--soft)}
-  .kv>div>span{flex:1 1 auto}
 }
+@media(min-width:1600px){
+  .wrap{max-width:1760px}
+  .resumen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
+  .resumen>.grid{display:contents}
+  .resumen .both{margin-top:0}
+}
+@media(min-width:2100px){.wrap{max-width:2240px}}
 .btn{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}
 .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.ok{background:var(--green);border-color:var(--green);color:#062b2a}
@@ -315,7 +323,7 @@ function renderResumen(r){
   const ce=Object.entries(cats).sort((a,b)=>b[1]-a[1]),mx=ce[0]?.[1]||1;
   const pick=S.view?'':`<div class="pick"><h2>¿Qué quieres ver?</h2>${viewsList().map(([v,c,d])=>`<button data-vsel="${v}"><i class="dot" style="background:${c}"></i><span>${v}<small>${d}</small></span></button>`).join('')}</div>`;
   const vsel=S.view?`<div class="vsel" role="group" aria-label="Ver">${viewsList().map(([v,c])=>`<button class="fil" data-vsel="${v}" aria-pressed="${v===S.view}"><i class="dot" style="background:${c}"></i>${v}</button>`).join('')}</div>`:'';
-  return `${pick}${vsel}<div class="grid">${P.map(p=>personCard(p,r.p[p])).join('')}</div>
+  return `${pick}${vsel}<div class="resumen"><div class="grid">${P.map(p=>personCard(p,r.p[p])).join('')}</div>
   <div class="grid both"><section class="card ${mh('Los dos')}"><div class="head"><h2>Los dos</h2></div><div class="kv">
   <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent?'<span class="ln rs">'+esc(eur(r.rent/2))+' cada uno</span>':''}</em></div>
   <div><span>A la cuenta común (fijos)</span><em>${P.map(p=>'<span class="ln">'+esc(p)+' '+esc(eur(r2(r.p[p].ing*num(S.cfg.pf)/100)))+'</span>').join('')}</em></div>
@@ -323,7 +331,7 @@ function renderResumen(r){
   <div><span>Hucha conjunta este mes</span><em>${esc(eur(r.hucha))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].ing*num(S.cfg.pac)/100),0)))}</em></div>
   <div><span>${esc(debt)}</span><em>${Math.abs(d)<0.005?'':settled?'Saldado':''}</em></div></div>
   ${Math.abs(d)<0.005?'':`<div class="acts"><button class="btn ${settled?'':'ok'}" id="saldar">${settled?'Marcar como pendiente':'Marcar como saldado'}</button></div>`}</section>
-  <section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length?`<div class="cat">${ce.map(([k,v])=>`<div class="r"><span>${tag(k)}</span><b style="width:${v/mx*100}%;background:${(CAT[k]||CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>`:'<p class="empty">Todavía no hay gastos este mes.</p>'}</section></div>`;
+  <section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length?`<div class="cat">${ce.map(([k,v])=>`<div class="r"><span>${tag(k)}</span><b style="width:${v/mx*100}%;background:${(CAT[k]||CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>`:'<p class="empty">Todavía no hay gastos este mes.</p>'}</section></div></div>`;
 }
 
 function itemRow(kind,x){

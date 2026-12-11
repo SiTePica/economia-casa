@@ -5,8 +5,9 @@ La web es un solo archivo: `index.html`. Los datos se guardan en Supabase, en el
 ## Cómo funciona la seguridad
 
 - Cada uno entra con su email y una contraseña. Las cuentas son de vuestra web, no de Claude.
-- Solo pueden ver y cambiar datos los emails que están en la tabla `miembros`. Cualquier otro email puede crear una cuenta, pero no verá nada.
-- La tabla `docs` tiene seguridad por filas (RLS): cada operación comprueba que tu email está en `miembros`.
+- La web admite varias casas (`hogares`). Cada email de la tabla `miembros` pertenece a una casa, y solo ve y cambia los datos de esa casa.
+- Cualquier otro email puede crear una cuenta, pero no verá nada.
+- La tabla `docs` tiene seguridad por filas (RLS): cada operación comprueba la casa de quien ha entrado, y un trigger pone siempre esa casa al escribir, así que nadie puede escribir en otra.
 - La clave que va dentro de `index.html` es la clave **publicable**. Está hecha para ir en el navegador. Lo que protege los datos son el login y las reglas RLS. Nunca pongas en la web la clave `service_role` ni la secreta.
 
 ## Publicarla gratis en GitHub Pages
@@ -37,6 +38,20 @@ Consejo: en el móvil, usad «Añadir a pantalla de inicio» para tenerla como u
 
 ## Estructura de la base de datos
 
-- `miembros (email, nombre)`: quién puede entrar.
-- `docs (col, id, data jsonb, updated_at, updated_by)`: todos los datos. `col` puede ser ingresos, gastos, ahorros, deudas, pagos o config.
+- `hogares (id, nombre, persona1, persona2)`: cada casa y los nombres de sus dos personas.
+- `miembros (email, nombre, hogar_id)`: quién puede entrar y en qué casa.
+- `docs (hogar_id, col, id, data jsonb, updated_at, updated_by)`: todos los datos, separados por casa. `col` puede ser ingresos, gastos, ahorros, deudas, pagos o config.
+
+### Añadir otra casa
+
+En el SQL Editor de Supabase:
+
+```sql
+with h as (
+  insert into hogares (nombre, persona1, persona2)
+  values ('Ana y Pablo', 'Ana', 'Pablo') returning id
+)
+insert into miembros (email, nombre, hogar_id)
+select e, n, h.id from h, (values ('ana@ejemplo.com','Ana'), ('pablo@ejemplo.com','Pablo')) v(e, n);
+```
 - Realtime activado en `docs`: si uno apunta algo, al otro le aparece al momento.

@@ -11,7 +11,7 @@
 /* VOICE work tool for two people, calm and exact
    IDEA a household cash book: one page per month, each euro of each salary given a place
    PICTURE each person's salary drawn as one long bar split into fijos, personal, ocio, ahorro and sobra
-   COLOUR Valencia: sea blue band #0d4a6e, warm sand ground #f7f1e8, Valencia orange #f08a24 for ocio, turquoise #1fa89a for ahorro, red only for over-limit; Luis blue, Estela pink
+   COLOUR Valencia: sea blue band #0d4a6e, warm sand ground #f7f1e8, Valencia orange #f08a24 for ocio, turquoise #1fa89a for ahorro, red only for over-limit; first person blue, second person pink
    TYPE Space Grotesk 500/700 + Inter
    LAYOUT sea band with month and figure, sticky tabs, then person cards stacked (side by side above 760px) */
 :root{color-scheme:light dark;--bg:light-dark(#f7f1e8,#0a1620);--ink:light-dark(#14202b,#eef2f5);--soft:light-dark(#66707a,#9fb0bf);--line:light-dark(#e6ddcf,#1e3242);--mist:light-dark(#efe6d8,#13283a);--card:light-dark(#fffdf9,#0f2030);--green:#1fa89a;--band:light-dark(#0d4a6e,#0b3a57);--coral:#e5484d;--luis:#3d7be0;--estela:#d9578f;--fijo:light-dark(#0d4a6e,#7fb3d5);--pers:#5aa9e6;--ocio:#f08a24;--aho:#1fa89a;--ahp:#8a6ad8;--inv:light-dark(#b8860b,#e0b540);--deu:light-dark(#8b1d3d,#e07a95);--sob:light-dark(#e9dcc6,#2a4458)}
@@ -46,7 +46,7 @@ button,input,select{font:inherit;color:inherit}
 <header class="band">
   <div class="wrap">
     <div class="top">
-      <div class="brand">Economía de casa · Luis y Estela</div>
+      <div class="brand" id="brand">Economía de casa</div>
       <div class="month"><button class="arrow" id="prev" aria-label="Mes anterior">‹</button><b id="mlabel">—</b><button class="arrow" id="next" aria-label="Mes siguiente">›</button></div>
     </div>
     <div class="hero">
@@ -187,7 +187,7 @@ main{padding:20px 0 120px}
 .linkbtn{background:none;border:0;padding:8px 0;color:var(--ink);text-decoration:underline;font-weight:600;cursor:pointer}
 </style>
 <div class="auth" id="auth" hidden><div class="col">
-  <div class="band"><h1>Economía de casa</h1><p>Luis y Estela</p></div>
+  <div class="band"><h1>Economía de casa</h1><p>Entra con tu email para ver tu casa</p></div>
   <div class="box" id="authbox"></div>
 </div></div>
 
@@ -196,7 +196,10 @@ main{padding:20px 0 120px}
 <script>
 {
 const P=['Luis','Estela'];
-const COL={Luis:'var(--luis)',Estela:'var(--estela)'};
+const COL={};
+const setNames=(a,b)=>{P[0]=a;P[1]=b;for(const k in COL)delete COL[k];COL[a]='var(--luis)';COL[b]='var(--estela)'};
+setNames(P[0],P[1]);
+const yo=()=>P.includes(S.me)?S.me:P[0];
 const CAT={'Comida':['#fde8a6','#5a4300'],'Ocio':['#cfe8fb','#0b4a78'],'Skincare':['#fcd4d1','#a3241b'],'Ropa/Lifestyle':['#1e7a45','#fff'],'Casa':['#b10f0f','#fff'],'Gato':['#f5913b','#3a1d00'],'Vehículo':['#3a3a3a','#fff'],'Regalos/Bodas':['#4a3818','#fff'],'Supermercado':['#5b2d8c','#fff'],'Otros':['#e6e6e6','#333'],'Viajes':['#d5f1c8','#1f5a12'],'Protectoras':['#f0479a','#fff'],'Deporte':['#0b8be8','#fff'],'Suscripciones':['#7a3d0c','#fff'],'Salud':['#c9efe9','#0d5a50'],'Estudios':['#dfe3f7','#2b3a8a'],'Deudas':['#8b1d3d','#fff']};
 const CATS=Object.keys(CAT);
 const SUG={'Suscripciones':['Spotify','Claude','Twitch','Amazon Prime'],'Casa':['Luz','Agua','Internet (Digi)','Bazar'],'Supermercado':['Mercadona','Lidl','Carrefour'],'Gato':['Comida gatos','Arena','Veterinario'],'Vehículo':['Gasolina','Moto','Seguro'],'Deporte':['Gimnasio','Pádel'],'Comida':['Cena','Almuerzo trabajo','Comida fuera'],'Protectoras':['Teaming','Madrinas'],'Ocio':['Cine','Salida'],'Skincare':['Pelu'],'Ropa/Lifestyle':['Zara','Shein']};
@@ -250,8 +253,8 @@ function calc(m){
     else if(r2(ahI)<r2(ing*num(c.pin)/100)){est='Falta por invertir';bad=true}
     r.p[p]={ing,fijo,pers,ocio,ahC,ahP,ahI,sobra,sobraRaw,est,bad,deuP,deuC};
   }
-  const adL=G.filter(x=>x.deQuien==='Común'&&x.pagadoPor==='Luis').reduce((s,x)=>s+num(x.importe)/2,0);
-  const adE=G.filter(x=>x.deQuien==='Común'&&x.pagadoPor==='Estela').reduce((s,x)=>s+num(x.importe)/2,0);
+  const adL=G.filter(x=>x.deQuien==='Común'&&x.pagadoPor===P[0]).reduce((s,x)=>s+num(x.importe)/2,0);
+  const adE=G.filter(x=>x.deQuien==='Común'&&x.pagadoPor===P[1]).reduce((s,x)=>s+num(x.importe)/2,0);
   r.diff=r2(adL-adE);r.deuComun=G.filter(x=>x.categoria==='Deudas'&&x.deQuien==='Común').reduce((t,x)=>t+num(x.importe),0);r.entra=sum(I);r.sale=sum(G)+rent;r.ahorro=sum(A);r.hucha=sum(A.filter(x=>isConj(x.tipo)));
   return r;
 }
@@ -293,16 +296,16 @@ function personCard(p,x){
   </div></section>`;
 }
 
-const VIEWS=[['Los dos','var(--fijo)','Fijos, cuentas comunes y en qué se va el dinero'],['Luis','var(--luis)','Su nómina y sus apartados'],['Estela','var(--estela)','Su nómina y sus apartados']];
+const viewsList=()=>[['Los dos','var(--fijo)','Fijos, cuentas comunes y en qué se va el dinero'],[P[0],'var(--luis)','Su nómina y sus apartados'],[P[1],'var(--estela)','Su nómina y sus apartados']];
 const mh=v=>S.view===v?'':'mhide';
 function renderResumen(r){
   const settled=!!S.pag[S.mes]?.saldado;
-  const d=r.diff,debt=Math.abs(d)<0.005?'Cuentas comunes en paz':d>0?`Estela debe ${eur(d)} a Luis`:`Luis debe ${eur(-d)} a Estela`;
+  const d=r.diff,debt=Math.abs(d)<0.005?'Cuentas comunes en paz':d>0?`${P[1]} debe ${eur(d)} a ${P[0]}`:`${P[0]} debe ${eur(-d)} a ${P[1]}`;
   const cats={};for(const g of r.G){cats[g.categoria||'Otros']=(cats[g.categoria||'Otros']||0)+num(g.importe)}
   if(r.rent)cats['Casa']=(cats['Casa']||0)+r.rent;
   const ce=Object.entries(cats).sort((a,b)=>b[1]-a[1]),mx=ce[0]?.[1]||1;
-  const pick=S.view?'':`<div class="pick"><h2>¿Qué quieres ver?</h2>${VIEWS.map(([v,c,d])=>`<button data-vsel="${v}"><i class="dot" style="background:${c}"></i><span>${v}<small>${d}</small></span></button>`).join('')}</div>`;
-  const vsel=S.view?`<div class="vsel" role="group" aria-label="Ver">${VIEWS.map(([v,c])=>`<button class="fil" data-vsel="${v}" aria-pressed="${v===S.view}"><i class="dot" style="background:${c}"></i>${v}</button>`).join('')}</div>`:'';
+  const pick=S.view?'':`<div class="pick"><h2>¿Qué quieres ver?</h2>${viewsList().map(([v,c,d])=>`<button data-vsel="${v}"><i class="dot" style="background:${c}"></i><span>${v}<small>${d}</small></span></button>`).join('')}</div>`;
+  const vsel=S.view?`<div class="vsel" role="group" aria-label="Ver">${viewsList().map(([v,c])=>`<button class="fil" data-vsel="${v}" aria-pressed="${v===S.view}"><i class="dot" style="background:${c}"></i>${v}</button>`).join('')}</div>`:'';
   return `${pick}${vsel}<div class="grid">${P.map(p=>personCard(p,r.p[p])).join('')}</div>
   <div class="grid both"><section class="card ${mh('Los dos')}"><div class="head"><h2>Los dos</h2></div><div class="kv">
   <div><span>Alquiler (automático)</span><em>${esc(eur(r.rent))}${r.rent?' · '+esc(eur(r.rent/2))+' cada uno':''}</em></div>
@@ -330,7 +333,7 @@ const hay=(k,x)=>norm([x.concepto,x.categoria,x.deQuien,x.pagadoPor,x.tipo,x.per
 function renderMov(r){
   const f=S.fil;
   return `<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="in" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar: Spotify, luz, gato…" aria-label="Buscar movimientos" value="${esc(S.q)}"></div>
-  <div class="filters">${['Todos','Luis','Estela','Común'].map(o=>`<button class="fil" data-f="${o}" aria-pressed="${o===f}">${o}</button>`).join('')}</div>
+  <div class="filters">${['Todos',...P,'Común'].map(o=>`<button class="fil" data-f="${o}" aria-pressed="${o===f}">${o}</button>`).join('')}</div>
   <div id="movlist">${movList(r)}</div>`;
 }
 function movList(r){
@@ -366,7 +369,7 @@ function renderDeu(){
   const tot=(a,p)=>a.filter(x=>active(x,S.mes)).reduce((t,x)=>t+(x.deQuien===p?num(x.importe):x.deQuien==='Común'?num(x.importe)/2:0),0);
   return `<p class="rs" style="margin-top:0">Gastos que se apuntan solos cada mes. Toca uno para cambiarlo o ponerle fecha de fin.</p>
   <div class="kv" style="margin:0 0 8px">${P.map(p=>`<div><span>Recurrentes de ${p} en ${esc(mShort(S.mes))}</span><em>${esc(eur(tot(R,p)))}</em></div>`).join('')}</div>
-  <h3 class="sec">Deudas personales</h3>${pers.length?`<div class="grid">${pers.map(card).join('')}</div>`:'<p class="empty">Ninguna. Para el préstamo de la moto: + Recurrente, De quién: Luis, y pon hasta qué mes.</p>'}
+  <h3 class="sec">Deudas personales</h3>${pers.length?`<div class="grid">${pers.map(card).join('')}</div>`:'<p class="empty">Ninguna. Para el préstamo de la moto: + Recurrente, De quién: tu nombre, y pon hasta qué mes.</p>'}
   <h3 class="sec">Deudas conjuntas</h3>${conj.length?`<div class="grid">${conj.map(card).join('')}</div>`:'<p class="empty">Ninguna. Para algo que pagáis a medias a plazos: + Recurrente, De quién: Común.</p>'}
   <h3 class="sec">Todos los meses</h3><div class="list">${sinfin.map(x=>itemRow('gas',x)).join('')||'<p class="empty">Ninguno. Para Spotify, Claude, Twitch o el gimnasio: + Recurrente y marca Todos los meses.</p>'}</div>`;
 }
@@ -409,8 +412,8 @@ async function del(kind,id){
 const seg=(name,opts,val)=>`<div class="seg" role="radiogroup">${opts.map(o=>`<label><input type="radio" name="${name}" value="${esc(o)}" ${o===val?'checked':''}><span>${esc(o)}</span></label>`).join('')}</div>`;
 const defDate=()=>today.slice(0,7)===S.mes?today:S.mes+'-01';
 function openForm(kind,item){
-  const base={gas:{deQuien:'Común',tipo:'Fijo',categoria:'Casa',pagadoPor:'Cada uno su mitad',rep:'Solo este mes'},ing:{persona:'Luis',tipo:'Nómina'},aho:{quien:'Luis',tipo:'Conjunta'},deu:{persona:'Luis',pagadas:0}}[kind];
-  S.form={kind,id:item?.id||null,d:{fecha:defDate(),...base,...(item||{})}};if(kind==='aho')S.form.d.mes=item?String(item.fecha||'').slice(0,7):S.mes;if(kind==='gas'&&item)S.form.d.rep=!item.recurrente?'Solo este mes':item.hasta?'Hasta un mes':'Todos los meses';if(kind==='rec'){S.form.kind='gas';S.form.d={...S.form.d,rep:'Hasta un mes',categoria:'Deudas',tipo:'Fijo',deQuien:'Luis',pagadoPor:'Luis'}}S.confirm=false;renderForm();
+  const base={gas:{deQuien:'Común',tipo:'Fijo',categoria:'Casa',pagadoPor:'Cada uno su mitad',rep:'Solo este mes'},ing:{persona:yo(),tipo:'Nómina'},aho:{quien:yo(),tipo:'Conjunta'},deu:{persona:yo(),pagadas:0}}[kind];
+  S.form={kind,id:item?.id||null,d:{fecha:defDate(),...base,...(item||{})}};if(kind==='aho')S.form.d.mes=item?String(item.fecha||'').slice(0,7):S.mes;if(kind==='gas'&&item)S.form.d.rep=!item.recurrente?'Solo este mes':item.hasta?'Hasta un mes':'Todos los meses';if(kind==='rec'){S.form.kind='gas';S.form.d={...S.form.d,rep:'Hasta un mes',categoria:'Deudas',tipo:'Fijo',deQuien:yo(),pagadoPor:yo()}}S.confirm=false;renderForm();
 }
 function renderForm(){
   const f=S.form;if(!f){$('#sheet').innerHTML='';return}
@@ -422,18 +425,18 @@ function renderForm(){
   <div class="two"><label class="field"><span>Importe (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Fecha</span><input class="in" type="date" name="fecha" id="f-fecha" value="${esc(d.fecha)}"></label></div>
   <div class="field"><span>¿Se repite?</span>${seg('rep',['Solo este mes','Hasta un mes','Todos los meses'],d.rep)}</div>
   <label class="field" id="f-hasta" ${d.rep==='Hasta un mes'?'':'hidden'}><span>Hasta qué mes (inclusive)</span><input class="in" type="month" name="hasta" value="${esc(d.hasta||'')}"><small class="rs">Empieza en el mes de la fecha y se cuenta hasta este mes incluido.</small></label>
-  <div class="field"><span>De quién es</span>${seg('deQuien',['Luis','Estela','Común'],d.deQuien)}</div>
+  <div class="field"><span>De quién es</span>${seg('deQuien',[...P,'Común'],d.deQuien)}</div>
   <div class="field"><span>Tipo</span>${seg('tipo',['Fijo','Personal','Ocio'],d.tipo)}</div>
-  <div class="field" id="f-pag" ${d.deQuien==='Común'?'':'hidden'}><span>Quién lo ha pagado</span>${seg('pagadoPor',['Luis','Estela','Cada uno su mitad'],d.pagadoPor)}</div>`;
+  <div class="field" id="f-pag" ${d.deQuien==='Común'?'':'hidden'}><span>Quién lo ha pagado</span>${seg('pagadoPor',[...P,'Cada uno su mitad'],d.pagadoPor)}</div>`;
   if(k==='ing')body=`<label class="field"><span>Concepto</span><input class="in" name="concepto" id="f-concepto" value="${esc(d.concepto)}" placeholder="Nómina de diciembre"></label>
   <div class="two"><label class="field"><span>Importe (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Fecha</span><input class="in" type="date" name="fecha" id="f-fecha" value="${esc(d.fecha)}"></label></div>
-  <div class="field"><span>Quién lo cobra</span>${seg('persona',['Luis','Estela','Extra'],d.persona)}</div>
+  <div class="field"><span>Quién lo cobra</span>${seg('persona',[...P,'Extra'],d.persona)}</div>
   <div class="field"><span>Tipo</span>${seg('tipo',['Nómina','Paga extra','Otros'],d.tipo)}</div>`;
   if(k==='aho')body=`<div class="two"><label class="field"><span>Ahorro (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Mes</span><input class="in" type="month" name="mes" id="f-mes" value="${esc(d.mes)}"></label></div>
   <div class="field"><span>Quién lo aparta</span>${seg('quien',P,d.quien)}</div>
   <div class="field"><span>Tipo</span>${seg('tipo',ATIPOS,isConj(d.tipo)?'Conjunta':d.tipo)}</div>`;
   if(k==='deu')body=`<label class="field"><span>Nombre</span><input class="in" name="nombre" id="f-nombre" value="${esc(d.nombre)}" placeholder="Moto, Klarna, móvil…"></label>
-  <div class="field"><span>De quién</span>${seg('persona',['Luis','Estela','Común'],d.persona)}</div>
+  <div class="field"><span>De quién</span>${seg('persona',[...P,'Común'],d.persona)}</div>
   <div class="two"><label class="field"><span>Cuota al mes (€)</span><input class="in" name="cuota" id="f-cuota" inputmode="decimal" value="${esc(inp(d.cuota))}"></label><label class="field"><span>Cuotas totales</span><input class="in" name="totales" id="f-tot" inputmode="numeric" value="${esc(d.totales)}"></label></div>
   <label class="field"><span>Cuotas ya pagadas</span><input class="in" name="pagadas" id="f-pagadas" inputmode="numeric" value="${esc(d.pagadas)}"></label>`;
   $('#sheet').innerHTML=`<div class="shade" id="shade"><form class="sheet" id="form" novalidate><h3>${f.id?'Editar':'Nuevo'} ${title.toLowerCase()}</h3>${body}<p class="err" id="f-err"></p>
@@ -496,8 +499,8 @@ const rid=()=>{const a='abcdefghijklmnopqrstuvwxyz0123456789',b=crypto.getRandom
 let reloadT=null,channel=null;
 const reload=()=>{clearTimeout(reloadT);reloadT=setTimeout(loadAll,150)};
 function makeDb(){
-  const setDoc=async(col,id,data)=>{const {error}=await sb.from('docs').upsert({col,id,data});if(error)throw error;reload()};
-  const delDoc=async(col,id)=>{const {error}=await sb.from('docs').delete().eq('col',col).eq('id',id);if(error)throw error;reload()};
+  const setDoc=async(col,id,data)=>{const {error}=await sb.from('docs').upsert({hogar_id:S.hogarId,col,id,data},{onConflict:'hogar_id,col,id'});if(error)throw error;reload()};
+  const delDoc=async(col,id)=>{const {error}=await sb.from('docs').delete().eq('hogar_id',S.hogarId).eq('col',col).eq('id',id);if(error)throw error;reload()};
   return {collection:col=>({add:d=>setDoc(col,rid(),d),doc:id=>({set:d=>setDoc(col,id,d),delete:()=>delDoc(col,id)})}),doc:path=>{const [c,i]=path.split('/');return {set:d=>setDoc(c,i,d)}}};
 }
 async function loadAll(){
@@ -508,7 +511,7 @@ async function loadAll(){
   const by=c=>data.filter(d=>d.col===c).map(d=>({id:d.id,...d.data}));
   S.ing=by('ingresos');S.gas=by('gastos');S.aho=by('ahorros');S.deu=by('deudas');
   S.pag=Object.fromEntries(data.filter(d=>d.col==='pagos').map(d=>[d.id,d.data]));
-  const cf=data.find(d=>d.col==='config'&&d.id==='main');if(cf)S.cfg={...S.cfg,...cf.data};
+  const cf=data.find(d=>d.col==='config'&&d.id==='main'),base={alquiler:0,desde:today.slice(0,7),pf:50,po:30,pac:10,pap:5,pin:5};S.cfg=cf?{...base,...cf.data}:base;
   S.cfgReady=true;render();
 }
 const authErr=m=>/invalid login/i.test(m)?'Email o contraseña incorrectos.':/not confirmed/i.test(m)?'Falta confirmar el email: abre el correo que te ha llegado y luego entra aquí.':/already registered/i.test(m)?'Ese email ya tiene cuenta. Entra con tu contraseña.':/at least 6|weak/i.test(m)?'La contraseña tiene que tener al menos 6 caracteres.':/rate limit/i.test(m)?'Demasiados intentos. Espera unos minutos.':'No se ha podido: '+m;
@@ -542,16 +545,20 @@ document.addEventListener('submit',async e=>{
 },true);
 let started=false;
 async function onSession(session){
-  if(!session){S.db=null;started=false;if(channel){sb.removeChannel(channel);channel=null}S.ing=[];S.gas=[];S.aho=[];S.deu=[];S.pag={};render();showAuth();return}
+  if(!session){S.db=null;started=false;S.hogarId=null;S.me=null;S.cfg={alquiler:798,desde:'2026-12',pf:50,po:30,pac:10,pap:5,pin:5};if(channel){sb.removeChannel(channel);channel=null}S.ing=[];S.gas=[];S.aho=[];S.deu=[];S.pag={};render();showAuth();return}
   S.email=session.user.email;start();
 }
 async function start(){
-  const {data:mi}=await sb.from('miembros').select('email').maybeSingle();
-  if(!mi){showAuth('nomiembro');return}
+  const {data:mi}=await sb.from('miembros').select('email,nombre,hogar_id,hogares(nombre,persona1,persona2)').maybeSingle();
+  if(!mi||!mi.hogares){showAuth('nomiembro');return}
+  S.hogarId=mi.hogar_id;S.me=mi.nombre;setNames(mi.hogares.persona1,mi.hogares.persona2);
+  $('#brand').textContent='Economía de casa · '+mi.hogares.nombre;document.title='Economía de casa · '+mi.hogares.nombre;
+  if(S.view&&!viewsList().some(v=>v[0]===S.view))S.view='';
+  if(S.fil!=='Todos'&&S.fil!=='Común'&&!P.includes(S.fil))S.fil='Todos';
   $('#auth').hidden=true;
   if(started)return;started=true;
   S.db=makeDb();
-  channel=sb.channel('docs-cambios').on('postgres_changes',{event:'*',schema:'public',table:'docs'},reload).subscribe();
+  channel=sb.channel('docs-cambios').on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'hogar_id=eq.'+S.hogarId},reload).subscribe();
   loadAll();
 }
 if(!sb){conn.hidden=false;conn.textContent='No se ha podido cargar la conexión con la base de datos. Revisa internet y recarga.'}

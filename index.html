@@ -190,6 +190,19 @@ main{padding:20px 0 120px}
 .fil[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .prog{height:10px;border-radius:6px;background:var(--mist);overflow:hidden;margin:10px 0 6px}
 .prog i{display:block;height:100%;background:var(--green)}
+.goal{display:block;text-align:left;cursor:pointer;width:100%;font:inherit;color:inherit}
+.goal h2{margin:0}
+.goal .head{margin-bottom:4px}
+.goal:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.goal .prog i{background:var(--met)}
+.goal.col .prog i{background:var(--aho)}
+.goal.done{border-color:var(--green)}
+.goal.add{border-style:dashed}
+.okchip{background:var(--green);color:#fff}
+.okc{color:var(--green)}
+#toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-140%);background:var(--green);color:#fff;font-weight:600;padding:14px 20px;border-radius:14px;box-shadow:0 8px 24px rgb(0 0 0/.2);z-index:60;transition:transform .35s ease;max-width:calc(100vw - 32px);text-align:center}
+#toast.show{transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .field{display:grid;gap:6px;margin-bottom:14px}
 .field>span{font-weight:600;font-size:15px}
@@ -257,7 +270,7 @@ const pad=n=>String(n).padStart(2,'0');
 const now=new Date();
 const today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
 let VIEW0='',SIDE0='comun';try{VIEW0=localStorage.getItem('casa-vista')||'';SIDE0=localStorage.getItem('casa-lado')||'comun'}catch(e){}
-const S={view:VIEW0,side:SIDE0,ing:[],gas:[],aho:[],deu:[],pag:{},cfg:{alquiler:798,desde:'2026-12',pf:50,pcol:10,pmet:10,pli:30},cfgReady:false,mes:today.slice(0,7),tab:'resumen',fil:'Todos',q:'',db:null,form:null,confirm:false};
+const S={view:VIEW0,side:SIDE0,ing:[],gas:[],aho:[],deu:[],met:[],pag:{},cfg:{alquiler:798,desde:'2026-12',pf:50,pcol:10,pmet:10,pli:30},cfgReady:false,mes:today.slice(0,7),tab:'resumen',fil:'Todos',q:'',db:null,form:null,confirm:false};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let t=String(v??'').trim().replace(/\s|€/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');const x=parseFloat(t);return isFinite(x)?x:0};
@@ -283,6 +296,18 @@ function shares(I,c){
 }
 const pct=v=>String(Math.round(v*1000)/10).replace('.',',')+'%';
 const comunes=x=>x==='Cada uno su mitad'||x==='Cada uno su parte';
+// Objetivos: colchón total y metas con nombre
+function toast(msg){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=msg;t.className='show';clearTimeout(t._h);t._h=setTimeout(()=>{t.className=''},5000)}
+function objetivos(){
+  const colTotal=sum(S.aho.filter(x=>isCol(x.tipo))),colObj=num(S.cfg.colchonObj);
+  const metAho=S.aho.filter(x=>x.tipo==='Metas'),solo=S.met.length===1;
+  const metas=[...S.met].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).map(m=>{
+    const v=sum(metAho.filter(x=>x.meta===m.id||(!x.meta&&solo)));const o=num(m.objetivo);
+    return {...m,v,o,ok:o>0&&r2(v)>=r2(o),pc:o>0?Math.min(100,v/o*100):0};
+  });
+  const sinMeta=solo?0:sum(metAho.filter(x=>!x.meta||!S.met.some(m=>m.id===x.meta)));
+  return {colTotal,colObj,colOk:colObj>0&&r2(colTotal)>=r2(colObj),colPc:colObj>0?Math.min(100,colTotal/colObj*100):0,metas,sinMeta};
+}
 function calc(m){
   const c=S.cfg,rent=m>=c.desde?num(c.alquiler):0;
   const G=S.gas.filter(x=>active(x,m)),I=S.ing.filter(x=>inM(x,m)),A=S.aho.filter(x=>inM(x,m));
@@ -388,6 +413,8 @@ function renderResumen(r){
   <div><span>Colchón este mes</span><em>${esc(eur(r.colchon))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].nom*num(S.cfg.pcol)/100),0)))}</em></div>
   <div><span>Metas este mes</span><em>${esc(eur(r.metas))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].nom*num(S.cfg.pmet)/100),0)))}</em></div>
   <div><span>Colchón y metas en ${esc(r.anyo)}</span><em>${esc(eur(r.anual))}</em></div>
+  ${(()=>{const o=objetivos();const f=(n,v,ob,ok)=>`<div><span>${n}</span><em>${ok?'<span class="ln okc">✓ Conseguido</span>':''}<span class="ln">${esc(eur(v))} de ${esc(eur(ob))}</span></em></div>`;
+    return (o.colObj>0?f('Objetivo colchón',o.colTotal,o.colObj,o.colOk):'')+o.metas.filter(m=>m.o>0).map(m=>f('Meta: '+esc(m.nombre),m.v,m.o,m.ok)).join('')})()}
   </div></section>
   <section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length?`<div class="cat">${ce.map(([k,v])=>`<div class="r"><span>${tag(k)}</span><b style="width:${v/mx*100}%;background:${(CAT[k]||CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>`:'<p class="empty">Todavía no hay gastos este mes.</p>'}</section></div></div>`;
 }
@@ -396,7 +423,7 @@ function itemRow(kind,x){
   let meta='';
   if(kind==='gas')meta=[x.deQuien,x.tipo,x.deQuien==='Común'?'cuenta conjunta':''].filter(Boolean).join(' · ');
   if(kind==='ing')meta=[x.persona==='Extra'?'Extra (a medias)':x.persona,x.tipo].filter(Boolean).join(' · ');
-  if(kind==='aho')meta=x.quien||'';
+  if(kind==='aho')meta=[x.quien||'',x.tipo==='Metas'&&x.meta?(S.met.find(m=>m.id===x.meta)||{}).nombre:''].filter(Boolean).join(' · ');
   let dt=x.fecha?new Date(x.fecha+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'}):'';
   if(kind==='aho'&&x.fecha)dt=mShort(String(x.fecha).slice(0,7));
   if(kind==='gas'&&x.recurrente)dt=x.hasta?`Cada mes hasta ${mShort(x.hasta)} · quedan ${mdiff(S.mes,x.hasta)+1} meses`:'Todos los meses';
@@ -429,7 +456,15 @@ function renderAho(){
   const all=S.aho,recent=[...all].sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).slice(0,40);
   const rows=[['Colchón (los dos)',sum(all.filter(x=>isCol(x.tipo))),'var(--aho)'],['Metas (los dos)',sum(all.filter(x=>x.tipo==='Metas')),'var(--met)'],...P.flatMap(p=>[[`Ahorro personal de ${p}`,sum(all.filter(x=>x.tipo==='Personal'&&x.quien===p)),'var(--ahp)'],[`Inversión de ${p}`,sum(all.filter(x=>x.tipo==='Inversión'&&x.quien===p)),'var(--inv)']])];
   const mx=Math.max(1,...rows.map(r=>r[1]));
-  return `<div class="grid"><section class="card"><h2>Acumulado</h2><p class="rs">Todo lo apartado desde el principio.</p><div class="cat">${rows.map(([n,v,c])=>`<div class="r" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) max-content"><span>${esc(n)}</span><b style="width:${v/mx*100}%;background:${c}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div></section>
+  const o=objetivos();
+  const goal=(title,v,ob,ok,pc,attrs,emptyTxt)=>`<button class="card goal ${ok?'done':''} ${attrs.includes('data-t')?'col':''}" ${attrs}><div class="head"><h2>${title}</h2>${ok?'<span class="chip okchip">✓ Conseguida</span>':ob>0?`<span class="chip">${esc(String(Math.round(pc)))}%</span>`:''}</div>
+    ${ob>0?`<div class="prog"><i style="width:${pc}%;${ok?'background:var(--green)':''}"></i></div><div class="rs">${esc(eur(v))} de ${esc(eur(ob))}${ok?' · ¡objetivo cumplido!':' · faltan '+esc(eur(r2(ob-v)))}</div>`:`<div class="rs">${emptyTxt}</div>`}</button>`;
+  const objetivosHTML=`<h3 class="sec" style="margin-top:0">Objetivos</h3><div class="grid">
+    ${goal('Colchón',o.colTotal,o.colObj,o.colOk,o.colPc,'data-t="aju"','Llevas '+esc(eur(o.colTotal))+'. Ponle un objetivo total en Ajustes.')}
+    ${o.metas.map(m=>goal(esc(m.nombre),m.v,m.o,m.ok,m.pc,`data-k="met" data-id="${esc(m.id)}"`,'Sin objetivo')).join('')}
+    <button class="card goal add" data-new="met"><div class="head"><h2>+ Nueva meta</h2></div><div class="rs">Casa, viaje, coche… con el dinero que queréis juntar.</div></button>
+  </div>${o.sinMeta?`<p class="rs">Hay ${esc(eur(o.sinMeta))} en Metas sin asignar a ninguna meta. Toca esos ahorros en la lista de abajo para elegir a cuál van.</p>`:''}`;
+  return `${objetivosHTML}<div class="grid" style="margin-top:16px"><section class="card"><h2>Acumulado</h2><p class="rs">Todo lo apartado desde el principio.</p><div class="cat">${rows.map(([n,v,c])=>`<div class="r" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) max-content"><span>${esc(n)}</span><b style="width:${v/mx*100}%;background:${c}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div></section>
   <section class="card"><h2>Colchón y metas aportado</h2><div class="kv">${P.map(p=>`<div><span>${p}</span><em>${esc(eur(sum(all.filter(x=>isConj(x.tipo)&&x.quien===p))))}</em></div>`).join('')}</div></section></div>
   <h3 class="sec">Últimos ahorros</h3><div class="list">${recent.map(x=>itemRow('aho',x)).join('')||'<p class="empty">Todavía no habéis apuntado ningún ahorro. Usa el botón Ahorro de abajo.</p>'}</div>`;
 }
@@ -471,6 +506,7 @@ function renderAju(){
   <label class="field"><span>Metas %</span><input class="in" id="c-pmet" inputmode="decimal" value="${esc(inp(c.pmet))}"></label>
   <label class="field"><span>Libre %</span><input class="in" id="c-pli" inputmode="decimal" value="${esc(inp(c.pli))}"></label></div>
   <p class="rs">El ahorro personal y la inversión salen del libre de cada uno.</p>
+  <label class="field"><span>Objetivo total del colchón (€)</span><input class="in" id="c-colchonObj" inputmode="decimal" value="${esc(inp(c.colchonObj||''))}" placeholder="Por ejemplo, 3 meses de gastos"></label>
   <p class="rs" id="c-sum">${pctMsg()}</p><p class="err" id="c-msg"></p></section>
   <section class="card"><h2>Tu cuenta</h2><p class="rs">Has entrado como <b>${esc(S.email||'')}</b>.</p><p class="rs">Los dos veis los mismos datos al momento. Cada uno entra con su email y su contraseña.</p><div class="acts"><button class="btn" id="logout">Cerrar sesión</button></div></section></div>`;
 }
@@ -483,8 +519,8 @@ function render(){
   $('#fab').innerHTML=S.tab==='aju'?'':S.tab==='deu'?'<button class="btn pri" data-new="rec">+ Recurrente</button>':'<button class="btn" data-new="ing">+ Ingreso</button><button class="btn" data-new="aho">+ Ahorro</button><button class="btn pri" data-new="gas">+ Gasto</button>';
 }
 
-const COLS={gas:'gastos',ing:'ingresos',aho:'ahorros',deu:'deudas'};
-const KEY={gas:'gas',ing:'ing',aho:'aho',deu:'deu'};
+const COLS={gas:'gastos',ing:'ingresos',aho:'ahorros',deu:'deudas',met:'metas'};
+const KEY={gas:'gas',ing:'ing',aho:'aho',deu:'deu',met:'met'};
 async function save(kind,id,data){
   if(S.db){const c=S.db.collection(COLS[kind]);id?await c.doc(id).set(data):await c.add(data)}
   else{const a=S[KEY[kind]];if(id){const i=a.findIndex(x=>x.id===id);a[i]={id,...data}}else a.push({id:'l'+Date.now(),...data});render()}
@@ -497,12 +533,12 @@ async function del(kind,id){
 const seg=(name,opts,val)=>`<div class="seg" role="radiogroup">${opts.map(o=>`<label><input type="radio" name="${name}" value="${esc(o)}" ${o===val?'checked':''}><span>${esc(o)}</span></label>`).join('')}</div>`;
 const defDate=()=>today.slice(0,7)===S.mes?today:S.mes+'-01';
 function openForm(kind,item){
-  const base={gas:{deQuien:'Común',tipo:'Fijo',categoria:'Casa',pagadoPor:'Cuenta conjunta',rep:'Solo este mes'},ing:{persona:yo(),tipo:'Nómina'},aho:{quien:yo(),tipo:'Colchón'},deu:{persona:yo(),pagadas:0}}[kind];
+  const base={met:{nombre:'',objetivo:''},gas:{deQuien:'Común',tipo:'Fijo',categoria:'Casa',pagadoPor:'Cuenta conjunta',rep:'Solo este mes'},ing:{persona:yo(),tipo:'Nómina'},aho:{quien:yo(),tipo:'Colchón'},deu:{persona:yo(),pagadas:0}}[kind];
   S.form={kind,id:item?.id||null,d:{fecha:defDate(),...base,...(item||{})}};if(kind==='aho')S.form.d.mes=item?String(item.fecha||'').slice(0,7):S.mes;if(kind==='gas'&&item)S.form.d.rep=!item.recurrente?'Solo este mes':item.hasta?'Hasta un mes':'Todos los meses';if(kind==='rec'){S.form.kind='gas';S.form.d={...S.form.d,rep:'Hasta un mes',categoria:'Deudas',tipo:'Fijo',deQuien:yo(),pagadoPor:yo()}}S.confirm=false;renderForm();
 }
 function renderForm(){
   const f=S.form;if(!f){$('#sheet').innerHTML='';return}
-  const d=f.d,k=f.kind,title={gas:'Gasto',ing:'Ingreso',aho:'Ahorro',deu:'Deuda'}[k];
+  const d=f.d,k=f.kind,title={gas:'Gasto',ing:'Ingreso',aho:'Ahorro',deu:'Deuda',met:'Meta'}[k];
   let body='';
   if(k==='gas')body=`<div class="field"><span>Categoría</span><div class="tags" role="radiogroup">${CATS.map(c=>`<label><input type="radio" name="categoria" value="${esc(c)}" ${c===d.categoria?'checked':''}>${tag(c)}</label>`).join('')}</div></div>
   <label class="field"><span>¿De qué es el gasto?</span><input class="in" name="concepto" id="f-concepto" value="${esc(d.concepto)}" placeholder="Spotify, luz, Mercadona, cena…"></label>
@@ -519,12 +555,16 @@ function renderForm(){
   <div class="field"><span>Tipo</span>${seg('tipo',['Nómina','Paga extra','Otros'],d.tipo)}</div>`;
   if(k==='aho')body=`<div class="two"><label class="field"><span>Ahorro (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Mes</span><input class="in" type="month" name="mes" id="f-mes" value="${esc(d.mes)}"></label></div>
   <div class="field"><span>Quién lo aparta</span>${seg('quien',P,d.quien)}</div>
-  <div class="field"><span>Tipo</span>${seg('tipo',ATIPOS,isCol(d.tipo)?'Colchón':d.tipo)}</div>`;
+  <div class="field"><span>Tipo</span>${seg('tipo',ATIPOS,isCol(d.tipo)?'Colchón':d.tipo)}</div>
+  ${S.met.length?`<div class="field" id="f-meta" ${d.tipo==='Metas'?'':'hidden'}><span>¿Para qué meta?</span><div class="seg" role="radiogroup">${S.met.map((m,i)=>`<label><input type="radio" name="meta" value="${esc(m.id)}" ${(d.meta?d.meta===m.id:i===0)?'checked':''}><span>${esc(m.nombre)}</span></label>`).join('')}</div></div>`:''}`;
+  if(k==='met')body=`<label class="field"><span>Nombre de la meta</span><input class="in" name="nombre" id="f-nombre" value="${esc(d.nombre)}" placeholder="Casa, viaje a Japón, coche…"></label>
+  <label class="field"><span>Objetivo (€)</span><input class="in" name="objetivo" id="f-objetivo" inputmode="decimal" value="${esc(inp(d.objetivo))}" placeholder="30.000"></label>
+  <p class="rs">Al apuntar un ahorro de tipo Metas podréis elegir esta meta. Cuando lleguéis al objetivo saldrá ✓ Conseguida.</p>`;
   if(k==='deu')body=`<label class="field"><span>Nombre</span><input class="in" name="nombre" id="f-nombre" value="${esc(d.nombre)}" placeholder="Moto, Klarna, móvil…"></label>
   <div class="field"><span>De quién</span>${seg('persona',[...P,'Común'],d.persona)}</div>
   <div class="two"><label class="field"><span>Cuota al mes (€)</span><input class="in" name="cuota" id="f-cuota" inputmode="decimal" value="${esc(inp(d.cuota))}"></label><label class="field"><span>Cuotas totales</span><input class="in" name="totales" id="f-tot" inputmode="numeric" value="${esc(d.totales)}"></label></div>
   <label class="field"><span>Cuotas ya pagadas</span><input class="in" name="pagadas" id="f-pagadas" inputmode="numeric" value="${esc(d.pagadas)}"></label>`;
-  $('#sheet').innerHTML=`<div class="shade" id="shade"><form class="sheet" id="form" novalidate><h3>${f.id?'Editar':'Nuevo'} ${title.toLowerCase()}</h3>${body}<p class="err" id="f-err"></p>
+  $('#sheet').innerHTML=`<div class="shade" id="shade"><form class="sheet" id="form" novalidate><h3>${f.id?'Editar':k==='met'?'Nueva':'Nuevo'} ${title.toLowerCase()}</h3>${body}<p class="err" id="f-err"></p>
   <div class="acts"><button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" id="f-cancel">Cancelar</button>${f.id?`<button class="btn" type="button" id="f-del" style="margin-left:auto">${S.confirm?'¿Seguro? Borrar':'Borrar'}</button>`:''}</div></form></div>`;
 }
 
@@ -552,6 +592,7 @@ document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;c
 document.addEventListener('change',e=>{
   if(e.target.name==='categoria'){const g=$('#f-sugs');if(g)g.innerHTML=sugHTML(e.target.value)}
   if(e.target.name==='categoria'&&S.form&&!S.form.id){const def=CDEF[e.target.value];if(def){const fm=$('#form');const t=fm.querySelector(`input[name=tipo][value="${def[0]}"]`);if(t)t.checked=true;if(def[1]){const q=fm.querySelector(`input[name=deQuien][value="${def[1]}"]`);if(q){q.checked=true;const p=$('#f-pag');if(p)p.hidden=false}}}}
+  if(e.target.name==='tipo'&&S.form&&S.form.kind==='aho'){const m=$('#f-meta');if(m)m.hidden=e.target.value!=='Metas'}
   if(e.target.name==='rep'){const h=$('#f-hasta');if(h)h.hidden=e.target.value!=='Hasta un mes'}
   if(e.target.name==='reparto'){S.cfg={...S.cfg,reparto:e.target.value==='A medias'?'mitad':'nomina'};
     if(S.db&&S.cfgReady)S.db.doc('config/main').set({...S.cfg}).catch(()=>{$('#c-msg').textContent='No se ha podido guardar.'});
@@ -568,13 +609,16 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();const f=S.form;if(!f)return;
   const fd=Object.fromEntries(new FormData(e.target)),k=f.kind,err=$('#f-err');
   let data;
-  if(k==='deu'){data={nombre:(fd.nombre||'').trim(),persona:fd.persona,cuota:r2(num(fd.cuota)),totales:num(fd.totales),pagadas:num(fd.pagadas)};if(!data.nombre){err.textContent='Ponle un nombre.';return}}
-  else if(k==='aho'){data={importe:r2(num(fd.importe)),fecha:(fd.mes||S.mes)+'-01',quien:fd.quien,tipo:fd.tipo};if(!(data.importe>0)){err.textContent='Pon un importe mayor que 0.';return}if(!fd.mes){err.textContent='Elige el mes.';return}}
+  if(k==='met'){data={nombre:(fd.nombre||'').trim(),objetivo:r2(num(fd.objetivo))};if(!data.nombre){err.textContent='Ponle un nombre a la meta.';return}if(!(data.objetivo>0)){err.textContent='Pon un objetivo mayor que 0.';return}}
+  else if(k==='deu'){data={nombre:(fd.nombre||'').trim(),persona:fd.persona,cuota:r2(num(fd.cuota)),totales:num(fd.totales),pagadas:num(fd.pagadas)};if(!data.nombre){err.textContent='Ponle un nombre.';return}}
+  else if(k==='aho'){data={importe:r2(num(fd.importe)),fecha:(fd.mes||S.mes)+'-01',quien:fd.quien,tipo:fd.tipo};if(fd.tipo==='Metas'&&fd.meta)data.meta=fd.meta;if(!(data.importe>0)){err.textContent='Pon un importe mayor que 0.';return}if(!fd.mes){err.textContent='Elige el mes.';return}}
   else{data={...fd,concepto:(fd.concepto||'').trim()||(fd.categoria||fd.tipo||''),importe:r2(num(fd.importe))};if(!(data.importe>0)){err.textContent='Pon un importe mayor que 0.';return}if(!data.fecha){err.textContent='Pon una fecha.';return}
     if(k==='gas')data.pagadoPor=data.deQuien==='Común'?'Cuenta conjunta':data.deQuien;
     if(k==='gas'){data.recurrente=fd.rep!=='Solo este mes';data.hasta=fd.rep==='Hasta un mes'?(fd.hasta||''):'';delete data.rep;if(fd.rep==='Hasta un mes'&&!data.hasta){err.textContent='Elige hasta qué mes, o marca Todos los meses.';return}if(data.hasta&&data.hasta<data.fecha.slice(0,7)){err.textContent='El mes final no puede ser anterior a la fecha de inicio.';return}}}
   const btn=e.target.querySelector('[type=submit]');btn.disabled=true;
-  try{await save(k,f.id,data);if(k!=='deu'&&data.fecha)S.mes=data.fecha.slice(0,7);S.form=null;renderForm();render()}
+  const antes=objetivos();
+  try{await save(k,f.id,data);if(k!=='deu'&&data.fecha)S.mes=data.fecha.slice(0,7);S.form=null;renderForm();render();
+    if(k==='aho'){setTimeout(()=>{const d=objetivos();const hechos=[];if(d.colOk&&!antes.colOk)hechos.push('el colchón');d.metas.forEach(m=>{const a=antes.metas.find(x=>x.id===m.id);if(m.ok&&a&&!a.ok)hechos.push(m.nombre)});if(hechos.length)toast('🎉 ¡Objetivo conseguido: '+hechos.join(', ')+'!')},900)}}
   catch(x){btn.disabled=false;err.textContent=x&&(x.code==='42501'||x.code==='invalid_argument')?'No tienes permiso para guardar. Revisa que tu email esté en la lista de la casa.':'No se ha podido guardar. Revisa la conexión e inténtalo otra vez.'}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.form){S.form=null;renderForm()}});
@@ -597,7 +641,7 @@ async function loadAll(){
   if(error){conn.hidden=false;conn.textContent='No se han podido cargar los datos. Revisa la conexión.';return}
   conn.hidden=true;
   const by=c=>data.filter(d=>d.col===c).map(d=>({id:d.id,...d.data}));
-  S.ing=by('ingresos');S.gas=by('gastos');S.aho=by('ahorros');S.deu=by('deudas');
+  S.ing=by('ingresos');S.gas=by('gastos');S.aho=by('ahorros');S.deu=by('deudas');S.met=by('metas');
   S.pag=Object.fromEntries(data.filter(d=>d.col==='pagos').map(d=>[d.id,d.data]));
   const cf=data.find(d=>d.col==='config'&&d.id==='main'),base={alquiler:0,desde:today.slice(0,7),reparto:'nomina',pf:50,pcol:10,pmet:10,pli:30};S.cfg=cf?{...base,...cf.data}:base;
   S.cfgReady=true;render();
@@ -633,7 +677,7 @@ document.addEventListener('submit',async e=>{
 },true);
 let started=false;
 async function onSession(session){
-  if(!session){S.db=null;started=false;S.hogarId=null;S.me=null;S.cfg={alquiler:798,desde:'2026-12',pf:50,pcol:10,pmet:10,pli:30};if(channel){sb.removeChannel(channel);channel=null}S.ing=[];S.gas=[];S.aho=[];S.deu=[];S.pag={};render();showAuth();return}
+  if(!session){S.db=null;started=false;S.hogarId=null;S.me=null;S.cfg={alquiler:798,desde:'2026-12',pf:50,pcol:10,pmet:10,pli:30};if(channel){sb.removeChannel(channel);channel=null}S.ing=[];S.gas=[];S.aho=[];S.deu=[];S.met=[];S.pag={};render();showAuth();return}
   S.email=session.user.email;start();
 }
 async function start(){

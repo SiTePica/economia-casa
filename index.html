@@ -296,7 +296,7 @@ function calc(m){
     const ahCol=sum(A.filter(x=>x.quien===p&&isCol(x.tipo))),ahMet=sum(A.filter(x=>x.quien===p&&x.tipo==='Metas')),ahI=sum(A.filter(x=>x.quien===p&&x.tipo==='Inversión')),ahP=sum(A.filter(x=>x.quien===p&&x.tipo==='Personal'));
     const deuP=G.filter(x=>x.categoria==='Deudas'&&x.deQuien===p).reduce((t,x)=>t+num(x.importe),0);
     const deuC=G.filter(x=>x.categoria==='Deudas'&&x.deQuien==='Común').reduce((t,x)=>t+num(x.importe)*sh[p],0);
-    const libre=pers+ocio+ahP+ahI,sobraRaw=ing-fijo-deuP-deuC-pers-ocio-ahCol-ahMet-ahP-ahI,sobra=r2(sobraRaw);
+    const libre=pers+ocio+ahP+ahI+deuP,sobraRaw=ing-fijo-deuP-deuC-pers-ocio-ahCol-ahMet-ahP-ahI,sobra=r2(sobraRaw);
     let est='Bien',bad=false;
     if(!ing){est='Faltan ingresos'}
     else if(r2(fijo)>r2(ing*c.pf/100)){est='Fijos por encima del '+c.pf+'%';bad=true}
@@ -360,13 +360,13 @@ function panelPersonal(x,pl){
   const c=S.cfg,lib=pl(c.pli),bar=(color,label,v)=>`<div class="mini"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(v))}</em></div><div class="meter"><i style="width:${lib>0?Math.min(100,v/lib*100):0}%;background:${color}"></i></div></div>`;
   return `<div class="tiles">
   ${tile('var(--ocio)','Libre',x.libre,lib,'gasto')}
-  <div class="tile big"><div class="tx"><div class="tt"><i class="sq" style="background:var(--sob)"></i>Sobra 👽</div><b class="${x.sobra<0?'over':''}">${esc(eur(x.sobra))}</b><div class="rs">Después de fijos, deudas, gastos y ahorros</div></div></div>
   </div>
   <h3 class="sub">En qué se va tu libre</h3>
   ${bar('var(--ocio)','Gastos personales y ocio',x.pers+x.ocio)}
   ${bar('var(--ahp)','Ahorro personal',x.ahP)}
   ${bar('var(--inv)','Inversión',x.ahI)}
-  <div class="kv" style="margin-top:12px"><div><span><i class="sq" style="background:var(--deu)"></i>Deudas personales</span><em>${esc(eur(x.deuP))}</em></div></div>`;
+  ${bar('var(--deu)','Deudas personales',x.deuP)}
+  <p class="rs">Tu libre es tu ${esc(String(c.pli))}% de la nómina: lo que queda después de la cuenta común, el colchón y las metas. De ahí salen tus gastos, tu ahorro personal, tu inversión y tus deudas.</p>`;
 }
 
 const viewsList=()=>[['Los dos','var(--fijo)','Fijos, cuentas comunes y en qué se va el dinero'],[P[0],'var(--luis)','Su nómina y sus apartados'],[P[1],'var(--estela)','Su nómina y sus apartados']];

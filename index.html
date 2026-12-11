@@ -373,8 +373,6 @@ function panelPersonal(x,pl){
 const viewsList=()=>[['Los dos','var(--fijo)','Fijos, cuentas comunes y en qué se va el dinero'],[P[0],'var(--luis)','Su nómina y sus apartados'],[P[1],'var(--estela)','Su nómina y sus apartados']];
 const mh=v=>S.view===v?'':'mhide';
 function renderResumen(r){
-  const settled=!!S.pag[S.mes]?.saldado;
-  const d=r.diff,debt=Math.abs(d)<0.005?'Cuentas comunes en paz':d>0?`${P[1]} debe ${eur(d)} a ${P[0]}`:`${P[0]} debe ${eur(-d)} a ${P[1]}`;
   const cats={};for(const g of r.G){cats[g.categoria||'Otros']=(cats[g.categoria||'Otros']||0)+num(g.importe)}
   if(r.rent)cats['Casa']=(cats['Casa']||0)+r.rent;
   const ce=Object.entries(cats).sort((a,b)=>b[1]-a[1]),mx=ce[0]?.[1]||1;
@@ -390,14 +388,13 @@ function renderResumen(r){
   <div><span>Colchón este mes</span><em>${esc(eur(r.colchon))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].nom*num(S.cfg.pcol)/100),0)))}</em></div>
   <div><span>Metas este mes</span><em>${esc(eur(r.metas))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].nom*num(S.cfg.pmet)/100),0)))}</em></div>
   <div><span>Colchón y metas en ${esc(r.anyo)}</span><em>${esc(eur(r.anual))}</em></div>
-  <div><span>${esc(debt)}</span><em>${Math.abs(d)<0.005?'':settled?'Saldado':''}</em></div></div>
-  ${Math.abs(d)<0.005?'':`<div class="acts"><button class="btn ${settled?'':'ok'}" id="saldar">${settled?'Marcar como pendiente':'Marcar como saldado'}</button></div>`}</section>
+  </div></section>
   <section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length?`<div class="cat">${ce.map(([k,v])=>`<div class="r"><span>${tag(k)}</span><b style="width:${v/mx*100}%;background:${(CAT[k]||CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>`:'<p class="empty">Todavía no hay gastos este mes.</p>'}</section></div></div>`;
 }
 
 function itemRow(kind,x){
   let meta='';
-  if(kind==='gas')meta=[x.deQuien,x.tipo,x.deQuien==='Común'?(comunes(x.pagadoPor)?'cada uno su parte':'pagó '+x.pagadoPor):''].filter(Boolean).join(' · ');
+  if(kind==='gas')meta=[x.deQuien,x.tipo,x.deQuien==='Común'?'cuenta conjunta':''].filter(Boolean).join(' · ');
   if(kind==='ing')meta=[x.persona==='Extra'?'Extra (a medias)':x.persona,x.tipo].filter(Boolean).join(' · ');
   if(kind==='aho')meta=x.quien||'';
   let dt=x.fecha?new Date(x.fecha+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'}):'';
@@ -500,7 +497,7 @@ async function del(kind,id){
 const seg=(name,opts,val)=>`<div class="seg" role="radiogroup">${opts.map(o=>`<label><input type="radio" name="${name}" value="${esc(o)}" ${o===val?'checked':''}><span>${esc(o)}</span></label>`).join('')}</div>`;
 const defDate=()=>today.slice(0,7)===S.mes?today:S.mes+'-01';
 function openForm(kind,item){
-  const base={gas:{deQuien:'Común',tipo:'Fijo',categoria:'Casa',pagadoPor:'Cada uno su parte',rep:'Solo este mes'},ing:{persona:yo(),tipo:'Nómina'},aho:{quien:yo(),tipo:'Colchón'},deu:{persona:yo(),pagadas:0}}[kind];
+  const base={gas:{deQuien:'Común',tipo:'Fijo',categoria:'Casa',pagadoPor:'Cuenta conjunta',rep:'Solo este mes'},ing:{persona:yo(),tipo:'Nómina'},aho:{quien:yo(),tipo:'Colchón'},deu:{persona:yo(),pagadas:0}}[kind];
   S.form={kind,id:item?.id||null,d:{fecha:defDate(),...base,...(item||{})}};if(kind==='aho')S.form.d.mes=item?String(item.fecha||'').slice(0,7):S.mes;if(kind==='gas'&&item)S.form.d.rep=!item.recurrente?'Solo este mes':item.hasta?'Hasta un mes':'Todos los meses';if(kind==='rec'){S.form.kind='gas';S.form.d={...S.form.d,rep:'Hasta un mes',categoria:'Deudas',tipo:'Fijo',deQuien:yo(),pagadoPor:yo()}}S.confirm=false;renderForm();
 }
 function renderForm(){
@@ -515,7 +512,7 @@ function renderForm(){
   <label class="field" id="f-hasta" ${d.rep==='Hasta un mes'?'':'hidden'}><span>Hasta qué mes (inclusive)</span><input class="in" type="month" name="hasta" value="${esc(d.hasta||'')}"><small class="rs">Empieza en el mes de la fecha y se cuenta hasta este mes incluido.</small></label>
   <div class="field"><span>De quién es</span>${seg('deQuien',[...P,'Común'],d.deQuien)}</div>
   <div class="field"><span>Tipo</span>${seg('tipo',['Fijo','Personal','Ocio'],d.tipo)}</div>
-  <div class="field" id="f-pag" ${d.deQuien==='Común'?'':'hidden'}><span>Quién lo ha pagado</span>${seg('pagadoPor',[...P,'Cada uno su parte'],comunes(d.pagadoPor)?'Cada uno su parte':d.pagadoPor)}</div>`;
+  `;
   if(k==='ing')body=`<label class="field"><span>Concepto</span><input class="in" name="concepto" id="f-concepto" value="${esc(d.concepto)}" placeholder="Nómina de diciembre"></label>
   <div class="two"><label class="field"><span>Importe (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Fecha</span><input class="in" type="date" name="fecha" id="f-fecha" value="${esc(d.fecha)}"></label></div>
   <div class="field"><span>Quién lo cobra</span>${seg('persona',[...P,'Extra'],d.persona)}</div>
@@ -548,7 +545,6 @@ document.addEventListener('click',async e=>{
   if(t.id==='f-cancel'){S.form=null;renderForm();return}
   if(t.id==='f-del'){if(!S.confirm){S.confirm=true;t.textContent='¿Seguro? Borrar';return}try{await del(S.form.kind,S.form.id);S.form=null;renderForm()}catch(err){$('#f-err').textContent='No se ha podido borrar. Inténtalo otra vez.'}return}
   if(t.id==='logout'){await sb.auth.signOut();return}
-  if(t.id==='saldar'&&S.db){const cur=!!S.pag[S.mes]?.saldado;try{await S.db.collection('pagos').doc(S.mes).set({saldado:!cur})}catch(err){}return}
   if(t.dataset.pay){const d=S.deu.find(x=>x.id===t.dataset.pay);if(!d)return;t.disabled=true;try{await save('gas',null,{concepto:'Cuota '+d.nombre,importe:num(d.cuota),fecha:defDate(),deQuien:d.persona,tipo:'Fijo',categoria:'Deudas',pagadoPor:d.persona==='Común'?'Cada uno su mitad':d.persona});const{id,...rest}=d;await save('deu',id,{...rest,pagadas:num(d.pagadas)+1})}catch(err){t.disabled=false}}
 });
 
@@ -560,7 +556,6 @@ document.addEventListener('change',e=>{
   if(e.target.name==='reparto'){S.cfg={...S.cfg,reparto:e.target.value==='A medias'?'mitad':'nomina'};
     if(S.db&&S.cfgReady)S.db.doc('config/main').set({...S.cfg}).catch(()=>{$('#c-msg').textContent='No se ha podido guardar.'});
     const cr=$('#c-rep');if(cr)cr.textContent=repMsg();renderHead(calc(S.mes));return}
-  if(e.target.name==='deQuien'){const p=$('#f-pag');if(p)p.hidden=e.target.value!=='Común'}
   const m=e.target.id&&e.target.id.match(/^c-(\w+)$/);
   if(m){const v=m[1]==='desde'?e.target.value:num(e.target.value);if(m[1]!=='desde'&&!(v>=0)){$('#c-msg').textContent='Pon un número válido.';return}
     S.cfg={...S.cfg,[m[1]]:v};$('#c-msg').textContent='';
@@ -576,7 +571,7 @@ document.addEventListener('submit',async e=>{
   if(k==='deu'){data={nombre:(fd.nombre||'').trim(),persona:fd.persona,cuota:r2(num(fd.cuota)),totales:num(fd.totales),pagadas:num(fd.pagadas)};if(!data.nombre){err.textContent='Ponle un nombre.';return}}
   else if(k==='aho'){data={importe:r2(num(fd.importe)),fecha:(fd.mes||S.mes)+'-01',quien:fd.quien,tipo:fd.tipo};if(!(data.importe>0)){err.textContent='Pon un importe mayor que 0.';return}if(!fd.mes){err.textContent='Elige el mes.';return}}
   else{data={...fd,concepto:(fd.concepto||'').trim()||(fd.categoria||fd.tipo||''),importe:r2(num(fd.importe))};if(!(data.importe>0)){err.textContent='Pon un importe mayor que 0.';return}if(!data.fecha){err.textContent='Pon una fecha.';return}
-    if(k==='gas'&&data.deQuien!=='Común')data.pagadoPor=data.deQuien;
+    if(k==='gas')data.pagadoPor=data.deQuien==='Común'?'Cuenta conjunta':data.deQuien;
     if(k==='gas'){data.recurrente=fd.rep!=='Solo este mes';data.hasta=fd.rep==='Hasta un mes'?(fd.hasta||''):'';delete data.rep;if(fd.rep==='Hasta un mes'&&!data.hasta){err.textContent='Elige hasta qué mes, o marca Todos los meses.';return}if(data.hasta&&data.hasta<data.fecha.slice(0,7)){err.textContent='El mes final no puede ser anterior a la fecha de inicio.';return}}}
   const btn=e.target.querySelector('[type=submit]');btn.disabled=true;
   try{await save(k,f.id,data);if(k!=='deu'&&data.fecha)S.mes=data.fecha.slice(0,7);S.form=null;renderForm();render()}

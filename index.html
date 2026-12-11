@@ -91,9 +91,16 @@ main{padding:20px 0 120px}
 .both{margin-top:16px}
 .kv{display:grid;gap:10px;margin-top:12px}
 .kv div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:10px}
-.kv em{font-style:normal;font-weight:600;text-align:right;flex:none;max-width:60%}
-.kv em .ln{display:block;white-space:nowrap}
-.kv>div>span{flex:1 1 auto}
+.kv em{font-style:normal;font-weight:600;white-space:nowrap;text-align:right}
+.kv em .ln+.ln::before{content:' · '}
+.kv em .ln.rs{font-size:inherit;color:inherit}
+@media(max-width:699px){
+  .kv em{white-space:normal;flex:none;max-width:60%}
+  .kv em .ln{display:block;white-space:nowrap}
+  .kv em .ln+.ln::before{content:none}
+  .kv em .ln.rs{font-size:14px;color:var(--soft)}
+  .kv>div>span{flex:1 1 auto}
+}
 .btn{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 16px;font-weight:600;cursor:pointer}
 .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.ok{background:var(--green);border-color:var(--green);color:#062b2a}

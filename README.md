@@ -38,6 +38,9 @@ Consejo: en el móvil, usad «Añadir a pantalla de inicio» para tenerla como u
 
 ## Estructura de la base de datos
 
+El SQL completo está en `base-de-datos/esquema.sql`.
+
+
 - `hogares (id, nombre, persona1, persona2)`: cada casa y los nombres de sus dos personas.
 - `miembros (email, nombre, hogar_id)`: quién puede entrar y en qué casa.
 - `docs (hogar_id, col, id, data jsonb, updated_at, updated_by)`: todos los datos, separados por casa. `col` puede ser ingresos, gastos, ahorros, deudas, pagos o config.

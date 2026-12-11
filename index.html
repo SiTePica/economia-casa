@@ -14,7 +14,7 @@
    COLOUR Valencia: sea blue band #0d4a6e, warm sand ground #f7f1e8, Valencia orange #f08a24 for ocio, turquoise #1fa89a for ahorro, red only for over-limit; first person blue, second person pink
    TYPE Space Grotesk 500/700 + Inter
    LAYOUT sea band with month and figure, sticky tabs, then person cards stacked (side by side above 760px) */
-:root{color-scheme:light dark;--bg:light-dark(#f7f1e8,#0a1620);--ink:light-dark(#14202b,#eef2f5);--soft:light-dark(#66707a,#9fb0bf);--line:light-dark(#e6ddcf,#1e3242);--mist:light-dark(#efe6d8,#13283a);--card:light-dark(#fffdf9,#0f2030);--green:#1fa89a;--band:light-dark(#0d4a6e,#0b3a57);--coral:#e5484d;--luis:#3d7be0;--estela:#d9578f;--fijo:light-dark(#0d4a6e,#7fb3d5);--pers:#5aa9e6;--ocio:#f08a24;--aho:#1fa89a;--ahp:#8a6ad8;--inv:light-dark(#b8860b,#e0b540);--deu:light-dark(#8b1d3d,#e07a95);--sob:light-dark(#e9dcc6,#2a4458)}
+:root{color-scheme:light dark;--bg:light-dark(#f7f1e8,#0a1620);--ink:light-dark(#14202b,#eef2f5);--soft:light-dark(#66707a,#9fb0bf);--line:light-dark(#e6ddcf,#1e3242);--mist:light-dark(#efe6d8,#13283a);--card:light-dark(#fffdf9,#0f2030);--green:#1fa89a;--band:light-dark(#0d4a6e,#0b3a57);--coral:#e5484d;--luis:#3d7be0;--estela:#d9578f;--fijo:light-dark(#0d4a6e,#7fb3d5);--pers:#5aa9e6;--ocio:#f08a24;--aho:#1fa89a;--met:light-dark(#3f8f3a,#7cc474);--ahp:#8a6ad8;--inv:light-dark(#b8860b,#e0b540);--deu:light-dark(#8b1d3d,#e07a95);--sob:light-dark(#e9dcc6,#2a4458)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -126,6 +126,11 @@ main{padding:20px 0 120px}
 .tags input:focus-visible+.tag{outline:3px solid var(--green);outline-offset:2px}
 .empty{color:var(--soft);font-size:15px;margin:10px 0 0}
 .sec{margin:26px 0 10px;font-size:20px}
+.libre{margin:-4px 0 4px;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.libre summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:15px}
+.libre[open] summary{border-bottom:1px solid var(--line)}
+.libre .kv{margin:4px 0}
+.libre .sq{margin-right:8px}
 .vsel,.pick{display:none}
 @media(max-width:699px){
   .mhide{display:none}
@@ -224,15 +229,16 @@ const sugs=c=>{const past=S.gas.filter(x=>x.categoria===c&&x.concepto).sort((a,b
 const sugHTML=c=>{const l=sugs(c);return l.length?l.map(n=>`<button type="button" class="fil" data-sug="${esc(n)}">${esc(n)}</button>`).join(''):''};
 const CDEF={'Casa':['Fijo','Común'],'Supermercado':['Fijo','Común'],'Gato':['Fijo','Común'],'Deudas':['Fijo'],'Comida':['Ocio'],'Ocio':['Ocio'],'Viajes':['Ocio'],'Regalos/Bodas':['Ocio'],'Skincare':['Personal'],'Ropa/Lifestyle':['Personal'],'Deporte':['Personal'],'Vehículo':['Personal'],'Suscripciones':['Personal'],'Protectoras':['Personal'],'Salud':['Personal'],'Estudios':['Personal']};
 const tag=n=>{const c=CAT[n]||CAT.Otros;return `<span class="tag" style="background:${c[0]};color:${c[1]}">${esc(n||'Otros')}</span>`};
-const ATIPOS=['Conjunta','Personal','Inversión'];
-const isConj=t=>t==='Conjunta'||t==='Conjunto';
-const aName=t=>isConj(t)?'Ahorro conjunto':t==='Inversión'?'Inversión':'Ahorro personal';
+const ATIPOS=['Colchón','Metas','Personal','Inversión'];
+const isCol=t=>t==='Colchón'||t==='Conjunta'||t==='Conjunto';
+const isConj=t=>isCol(t)||t==='Metas';
+const aName=t=>isCol(t)?'Colchón':t==='Metas'?'Metas':t==='Inversión'?'Inversión':'Ahorro personal';
 const TPL=[{n:'Luz',d:{concepto:'Luz',deQuien:'Común',tipo:'Fijo',categoria:'Casa'}},{n:'Agua',d:{concepto:'Agua',deQuien:'Común',tipo:'Fijo',categoria:'Casa'}},{n:'Súper',d:{concepto:'Súper',deQuien:'Común',tipo:'Fijo',categoria:'Supermercado'}},{n:'Comida',d:{concepto:'Comida fuera',deQuien:'Común',tipo:'Ocio',categoria:'Comida'}},{n:'Gasolina',d:{concepto:'Gasolina',tipo:'Personal',categoria:'Vehículo'}}];
 const pad=n=>String(n).padStart(2,'0');
 const now=new Date();
 const today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
 let VIEW0='';try{VIEW0=localStorage.getItem('casa-vista')||''}catch(e){}
-const S={view:VIEW0,ing:[],gas:[],aho:[],deu:[],pag:{},cfg:{alquiler:798,desde:'2026-12',pf:50,po:30,pac:10,pap:5,pin:5},cfgReady:false,mes:today.slice(0,7),tab:'resumen',fil:'Todos',q:'',db:null,form:null,confirm:false};
+const S={view:VIEW0,ing:[],gas:[],aho:[],deu:[],pag:{},cfg:{alquiler:798,desde:'2026-12',pf:50,pcol:10,pmet:10,pli:30},cfgReady:false,mes:today.slice(0,7),tab:'resumen',fil:'Todos',q:'',db:null,form:null,confirm:false};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;let t=String(v??'').trim().replace(/\s|€/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');const x=parseFloat(t);return isFinite(x)?x:0};
@@ -269,21 +275,21 @@ function calc(m){
     const by=t=>G.filter(x=>x.tipo===t&&x.categoria!=='Deudas').reduce((s,x)=>s+part(x),0);
     const ing=sum(I.filter(x=>x.persona===p))+extra/2;
     const alq=rent*sh[p],fijo=alq+by('Fijo'),pers=by('Personal'),ocio=by('Ocio');
-    const ahC=sum(A.filter(x=>x.quien===p&&isConj(x.tipo))),ahI=sum(A.filter(x=>x.quien===p&&x.tipo==='Inversión')),ahP=sum(A.filter(x=>x.quien===p&&x.tipo==='Personal'));
+    const ahCol=sum(A.filter(x=>x.quien===p&&isCol(x.tipo))),ahMet=sum(A.filter(x=>x.quien===p&&x.tipo==='Metas')),ahI=sum(A.filter(x=>x.quien===p&&x.tipo==='Inversión')),ahP=sum(A.filter(x=>x.quien===p&&x.tipo==='Personal'));
     const deuP=G.filter(x=>x.categoria==='Deudas'&&x.deQuien===p).reduce((t,x)=>t+num(x.importe),0);
     const deuC=G.filter(x=>x.categoria==='Deudas'&&x.deQuien==='Común').reduce((t,x)=>t+num(x.importe)*sh[p],0);
-    const sobraRaw=ing-fijo-deuP-deuC-pers-ocio-ahC-ahP-ahI,sobra=r2(sobraRaw);
+    const libre=pers+ocio+ahP+ahI,sobraRaw=ing-fijo-deuP-deuC-pers-ocio-ahCol-ahMet-ahP-ahI,sobra=r2(sobraRaw);
     let est='Bien',bad=false;
     if(!ing){est='Faltan ingresos'}
     else if(r2(fijo)>r2(ing*c.pf/100)){est='Fijos por encima del '+c.pf+'%';bad=true}
-    else if(r2(pers+ocio)>r2(ing*c.po/100)){est='Ocio y personal por encima del '+c.po+'%';bad=true}
-    else if(r2(ahC)<r2(ing*c.pac/100)||r2(ahP)<r2(ing*c.pap/100)){est='Falta por ahorrar';bad=true}
-    else if(r2(ahI)<r2(ing*num(c.pin)/100)){est='Falta por invertir';bad=true}
-    r.p[p]={ing,alq,fijo,pers,ocio,ahC,ahP,ahI,sobra,sobraRaw,est,bad,deuP,deuC};
+    else if(r2(libre)>r2(ing*num(c.pli)/100)){est='Libre por encima del '+c.pli+'%';bad=true}
+    else if(r2(ahCol)<r2(ing*num(c.pcol)/100)){est='Falta para el colchón';bad=true}
+    else if(r2(ahMet)<r2(ing*num(c.pmet)/100)){est='Falta para metas';bad=true}
+    r.p[p]={ing,alq,fijo,pers,ocio,ahCol,ahMet,ahP,ahI,libre,sobra,sobraRaw,est,bad,deuP,deuC};
   }
   const adL=G.filter(x=>x.deQuien==='Común'&&x.pagadoPor===P[0]).reduce((s,x)=>s+num(x.importe)*sh[P[1]],0);
   const adE=G.filter(x=>x.deQuien==='Común'&&x.pagadoPor===P[1]).reduce((s,x)=>s+num(x.importe)*sh[P[0]],0);
-  r.diff=r2(adL-adE);r.deuComun=G.filter(x=>x.categoria==='Deudas'&&x.deQuien==='Común').reduce((t,x)=>t+num(x.importe),0);r.entra=sum(I);r.sale=sum(G)+rent;r.ahorro=sum(A);r.hucha=sum(A.filter(x=>isConj(x.tipo)));
+  r.diff=r2(adL-adE);r.deuComun=G.filter(x=>x.categoria==='Deudas'&&x.deQuien==='Común').reduce((t,x)=>t+num(x.importe),0);r.entra=sum(I);r.sale=sum(G)+rent;r.ahorro=sum(A);r.colchon=sum(A.filter(x=>isCol(x.tipo)));r.metas=sum(A.filter(x=>x.tipo==='Metas'));const yr=m.slice(0,4);r.anyo=yr;r.anual=sum(S.aho.filter(x=>isConj(x.tipo)&&String(x.fecha).slice(0,4)===yr&&String(x.fecha).slice(0,7)<=m));
   return r;
 }
 
@@ -309,17 +315,22 @@ function personCard(p,x){
   const c=S.cfg,ing=x.ing||1,w=v=>Math.max(0,v/ing*100),pl=pc=>r2(x.ing*num(pc)/100);
   return `<section class="card ${mh(p)}"><div class="head"><div class="who"><i class="dot" style="background:${COL[p]}"></i><h2>${p}</h2></div><span class="chip ${x.bad?'bad':''}">${esc(x.est)}</span></div>
   <div class="inc">Nómina del mes<b>${esc(eur(x.ing))}</b></div>
-  <div class="split" aria-hidden="true"><i style="width:${w(x.fijo)}%;background:var(--fijo)"></i><i style="width:${w(x.deuP+x.deuC)}%;background:var(--deu)"></i><i style="width:${w(x.pers+x.ocio)}%;background:var(--ocio)"></i><i style="width:${w(x.ahC)}%;background:var(--aho)"></i><i style="width:${w(x.ahP)}%;background:var(--ahp)"></i><i style="width:${w(x.ahI)}%;background:var(--inv)"></i></div>
+  <div class="split" aria-hidden="true"><i style="width:${w(x.fijo)}%;background:var(--fijo)"></i><i style="width:${w(x.deuP+x.deuC)}%;background:var(--deu)"></i><i style="width:${w(x.ahCol)}%;background:var(--aho)"></i><i style="width:${w(x.ahMet)}%;background:var(--met)"></i><i style="width:${w(x.pers+x.ocio)}%;background:var(--ocio)"></i><i style="width:${w(x.ahP)}%;background:var(--ahp)"></i><i style="width:${w(x.ahI)}%;background:var(--inv)"></i></div>
   ${x.ing?'':'<p class="empty" style="margin:0 0 12px">Apunta la nómina en + Ingreso para ver tu reparto.</p>'}
   <div class="rows">
   ${planRow('var(--fijo)','Fijos · a la cuenta común',c.pf,pl(c.pf),x.fijo,'gasto')}
   <div class="rs" style="margin-top:-6px">Incluye ${esc(eur(x.alq))} de alquiler. Las deudas van aparte.</div>
   <div class="row"><div class="rl"><span><i class="sq" style="background:var(--deu)"></i>Deudas</span><em>${esc(eur(x.deuP+x.deuC))}</em></div><div class="meter"><i style="width:${x.ing?Math.min(100,(x.deuP+x.deuC)/x.ing*100):0}%;background:var(--deu)"></i></div><div class="rs">Personales ${esc(eur(x.deuP))} · conjuntas ${esc(eur(x.deuC))} (tu parte) · ${x.ing?esc(String(r2((x.deuP+x.deuC)/x.ing*100)).replace('.',','))+'% de tu nómina':''}</div></div>
-  ${planRow('var(--ocio)','Ocio y personal',c.po,pl(c.po),x.pers+x.ocio,'gasto')}
-  <div class="rs" style="margin-top:-6px">Personal ${esc(eur(x.pers))} · ocio ${esc(eur(x.ocio))}</div>
-  ${planRow('var(--aho)','Ahorro conjunto',c.pac,pl(c.pac),x.ahC,'ahorro')}
-  ${planRow('var(--ahp)','Ahorro personal',c.pap,pl(c.pap),x.ahP,'ahorro')}
-  ${planRow('var(--inv)','Inversión',c.pin,pl(c.pin),x.ahI,'ahorro')}
+  ${planRow('var(--aho)','Colchón · imprevistos',c.pcol,pl(c.pcol),x.ahCol,'ahorro')}
+  ${planRow('var(--met)','Metas · viajes, piso…',c.pmet,pl(c.pmet),x.ahMet,'ahorro')}
+  ${planRow('var(--ocio)','Libre · lo tuyo',c.pli,pl(c.pli),x.libre,'gasto')}
+  <details class="libre"><summary>En qué se va tu libre</summary>
+  <div class="kv">
+  <div><span><i class="sq" style="background:var(--ocio)"></i>Gastos personales y ocio</span><em>${esc(eur(x.pers+x.ocio))}</em></div>
+  <div><span><i class="sq" style="background:var(--ahp)"></i>Ahorro personal</span><em>${esc(eur(x.ahP))}</em></div>
+  <div><span><i class="sq" style="background:var(--inv)"></i>Inversión</span><em>${esc(eur(x.ahI))}</em></div>
+  <div><span><i class="sq" style="background:transparent"></i><b>Te queda libre</b></span><em class="${pl(c.pli)-x.libre<0?'over':''}">${esc(eur(r2(pl(c.pli)-x.libre)))}</em></div>
+  </div><p class="rs">El ahorro personal y la inversión salen de tu libre: apúntalos en + Ahorro con el tipo Personal o Inversión.</p></details>
   <div class="row"><div class="rl"><span><i class="sq" style="background:var(--sob)"></i>Sobra 👽</span><em class="${x.sobra<0?'over':''}">${esc(eur(x.sobra))}</em></div><div class="rs">Lo que te queda después de fijos, deudas, gastos y ahorros.</div></div>
   </div></section>`;
 }
@@ -341,7 +352,9 @@ function renderResumen(r){
   <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent?(r.sh.modo==='nomina'?P.map(p=>'<span class="ln rs">'+esc(p)+' '+esc(eur(r.rent*r.sh[p]))+'</span>').join(''):'<span class="ln rs">'+esc(eur(r.rent/2))+' cada uno</span>'):''}</em></div>
   <div><span>A la cuenta común (fijos)</span><em>${P.map(p=>'<span class="ln">'+esc(p)+' '+esc(eur(r2(r.p[p].ing*num(S.cfg.pf)/100)))+'</span>').join('')}</em></div>
   <div><span>Deudas conjuntas al mes</span><em><span class="ln">${esc(eur(r.deuComun))}</span>${r.deuComun?(r.sh.modo==='nomina'?P.map(p=>'<span class="ln rs">'+esc(p)+' '+esc(eur(r.deuComun*r.sh[p]))+'</span>').join(''):'<span class="ln rs">'+esc(eur(r.deuComun/2))+' cada uno</span>'):''}</em></div>
-  <div><span>Hucha conjunta este mes</span><em>${esc(eur(r.hucha))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].ing*num(S.cfg.pac)/100),0)))}</em></div>
+  <div><span>Colchón este mes</span><em>${esc(eur(r.colchon))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].ing*num(S.cfg.pcol)/100),0)))}</em></div>
+  <div><span>Metas este mes</span><em>${esc(eur(r.metas))} de ${esc(eur(P.reduce((t,p)=>t+r2(r.p[p].ing*num(S.cfg.pmet)/100),0)))}</em></div>
+  <div><span>Colchón y metas en ${esc(r.anyo)}</span><em>${esc(eur(r.anual))}</em></div>
   <div><span>${esc(debt)}</span><em>${Math.abs(d)<0.005?'':settled?'Saldado':''}</em></div></div>
   ${Math.abs(d)<0.005?'':`<div class="acts"><button class="btn ${settled?'':'ok'}" id="saldar">${settled?'Marcar como pendiente':'Marcar como saldado'}</button></div>`}</section>
   <section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length?`<div class="cat">${ce.map(([k,v])=>`<div class="r"><span>${tag(k)}</span><b style="width:${v/mx*100}%;background:${(CAT[k]||CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>`:'<p class="empty">Todavía no hay gastos este mes.</p>'}</section></div></div>`;
@@ -382,10 +395,10 @@ function movList(r){
 
 function renderAho(){
   const all=S.aho,recent=[...all].sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).slice(0,40);
-  const rows=[['Ahorro conjunto (los dos)',sum(all.filter(x=>isConj(x.tipo))),'var(--aho)'],...P.flatMap(p=>[[`Ahorro personal de ${p}`,sum(all.filter(x=>x.tipo==='Personal'&&x.quien===p)),'var(--ahp)'],[`Inversión de ${p}`,sum(all.filter(x=>x.tipo==='Inversión'&&x.quien===p)),'var(--inv)']])];
+  const rows=[['Colchón (los dos)',sum(all.filter(x=>isCol(x.tipo))),'var(--aho)'],['Metas (los dos)',sum(all.filter(x=>x.tipo==='Metas')),'var(--met)'],...P.flatMap(p=>[[`Ahorro personal de ${p}`,sum(all.filter(x=>x.tipo==='Personal'&&x.quien===p)),'var(--ahp)'],[`Inversión de ${p}`,sum(all.filter(x=>x.tipo==='Inversión'&&x.quien===p)),'var(--inv)']])];
   const mx=Math.max(1,...rows.map(r=>r[1]));
   return `<div class="grid"><section class="card"><h2>Acumulado</h2><p class="rs">Todo lo apartado desde el principio.</p><div class="cat">${rows.map(([n,v,c])=>`<div class="r" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) max-content"><span>${esc(n)}</span><b style="width:${v/mx*100}%;background:${c}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div></section>
-  <section class="card"><h2>Conjunto aportado</h2><div class="kv">${P.map(p=>`<div><span>${p}</span><em>${esc(eur(sum(all.filter(x=>isConj(x.tipo)&&x.quien===p))))}</em></div>`).join('')}</div></section></div>
+  <section class="card"><h2>Colchón y metas aportado</h2><div class="kv">${P.map(p=>`<div><span>${p}</span><em>${esc(eur(sum(all.filter(x=>isConj(x.tipo)&&x.quien===p))))}</em></div>`).join('')}</div></section></div>
   <h3 class="sec">Últimos ahorros</h3><div class="list">${recent.map(x=>itemRow('aho',x)).join('')||'<p class="empty">Todavía no habéis apuntado ningún ahorro. Usa el botón Ahorro de abajo.</p>'}</div>`;
 }
 
@@ -405,7 +418,7 @@ function renderDeu(){
   <h3 class="sec">Todos los meses</h3><div class="list">${sinfin.map(x=>itemRow('gas',x)).join('')||'<p class="empty">Ninguno. Para Spotify, Claude, Twitch o el gimnasio: + Recurrente y marca Todos los meses.</p>'}</div>`;
 }
 
-const pctMsg=()=>{const t=r2(['pf','po','pac','pap','pin'].reduce((a,k)=>a+num(S.cfg[k]),0));return t===100?'Suman 100%.':`Ahora suman ${String(t).replace('.',',')}%: ajústalos para que sumen 100%.`};
+const pctMsg=()=>{const t=r2(['pf','pcol','pmet','pli'].reduce((a,k)=>a+num(S.cfg[k]),0));return t===100?'Suman 100%.':`Ahora suman ${String(t).replace('.',',')}%: ajústalos para que sumen 100%.`};
 function repMsg(){
   const r=calc(S.mes);
   if(S.cfg.reparto==='mitad')return 'Cada uno paga el 50% de lo común, cobre lo que cobre.';
@@ -422,10 +435,10 @@ function renderAju(){
   <p class="rs" id="c-rep">${repMsg()}</p></section>
   <section class="card"><h2>Reparto de la nómina</h2><p class="rs">Porcentaje de la nómina de cada uno para cada apartado. Tienen que sumar 100%.</p><div class="two">
   <label class="field"><span>Fijos (cuenta común) %</span><input class="in" id="c-pf" inputmode="decimal" value="${esc(inp(c.pf))}"></label>
-  <label class="field"><span>Ocio y personal %</span><input class="in" id="c-po" inputmode="decimal" value="${esc(inp(c.po))}"></label>
-  <label class="field"><span>Ahorro conjunto %</span><input class="in" id="c-pac" inputmode="decimal" value="${esc(inp(c.pac))}"></label>
-  <label class="field"><span>Ahorro personal %</span><input class="in" id="c-pap" inputmode="decimal" value="${esc(inp(c.pap))}"></label>
-  <label class="field"><span>Inversión %</span><input class="in" id="c-pin" inputmode="decimal" value="${esc(inp(c.pin))}"></label></div>
+  <label class="field"><span>Colchón %</span><input class="in" id="c-pcol" inputmode="decimal" value="${esc(inp(c.pcol))}"></label>
+  <label class="field"><span>Metas %</span><input class="in" id="c-pmet" inputmode="decimal" value="${esc(inp(c.pmet))}"></label>
+  <label class="field"><span>Libre %</span><input class="in" id="c-pli" inputmode="decimal" value="${esc(inp(c.pli))}"></label></div>
+  <p class="rs">El ahorro personal y la inversión salen del libre de cada uno.</p>
   <p class="rs" id="c-sum">${pctMsg()}</p><p class="err" id="c-msg"></p></section>
   <section class="card"><h2>Tu cuenta</h2><p class="rs">Has entrado como <b>${esc(S.email||'')}</b>.</p><p class="rs">Los dos veis los mismos datos al momento. Cada uno entra con su email y su contraseña.</p><div class="acts"><button class="btn" id="logout">Cerrar sesión</button></div></section></div>`;
 }
@@ -452,7 +465,7 @@ async function del(kind,id){
 const seg=(name,opts,val)=>`<div class="seg" role="radiogroup">${opts.map(o=>`<label><input type="radio" name="${name}" value="${esc(o)}" ${o===val?'checked':''}><span>${esc(o)}</span></label>`).join('')}</div>`;
 const defDate=()=>today.slice(0,7)===S.mes?today:S.mes+'-01';
 function openForm(kind,item){
-  const base={gas:{deQuien:'Común',tipo:'Fijo',categoria:'Casa',pagadoPor:'Cada uno su parte',rep:'Solo este mes'},ing:{persona:yo(),tipo:'Nómina'},aho:{quien:yo(),tipo:'Conjunta'},deu:{persona:yo(),pagadas:0}}[kind];
+  const base={gas:{deQuien:'Común',tipo:'Fijo',categoria:'Casa',pagadoPor:'Cada uno su parte',rep:'Solo este mes'},ing:{persona:yo(),tipo:'Nómina'},aho:{quien:yo(),tipo:'Colchón'},deu:{persona:yo(),pagadas:0}}[kind];
   S.form={kind,id:item?.id||null,d:{fecha:defDate(),...base,...(item||{})}};if(kind==='aho')S.form.d.mes=item?String(item.fecha||'').slice(0,7):S.mes;if(kind==='gas'&&item)S.form.d.rep=!item.recurrente?'Solo este mes':item.hasta?'Hasta un mes':'Todos los meses';if(kind==='rec'){S.form.kind='gas';S.form.d={...S.form.d,rep:'Hasta un mes',categoria:'Deudas',tipo:'Fijo',deQuien:yo(),pagadoPor:yo()}}S.confirm=false;renderForm();
 }
 function renderForm(){
@@ -474,7 +487,7 @@ function renderForm(){
   <div class="field"><span>Tipo</span>${seg('tipo',['Nómina','Paga extra','Otros'],d.tipo)}</div>`;
   if(k==='aho')body=`<div class="two"><label class="field"><span>Ahorro (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Mes</span><input class="in" type="month" name="mes" id="f-mes" value="${esc(d.mes)}"></label></div>
   <div class="field"><span>Quién lo aparta</span>${seg('quien',P,d.quien)}</div>
-  <div class="field"><span>Tipo</span>${seg('tipo',ATIPOS,isConj(d.tipo)?'Conjunta':d.tipo)}</div>`;
+  <div class="field"><span>Tipo</span>${seg('tipo',ATIPOS,isCol(d.tipo)?'Colchón':d.tipo)}</div>`;
   if(k==='deu')body=`<label class="field"><span>Nombre</span><input class="in" name="nombre" id="f-nombre" value="${esc(d.nombre)}" placeholder="Moto, Klarna, móvil…"></label>
   <div class="field"><span>De quién</span>${seg('persona',[...P,'Común'],d.persona)}</div>
   <div class="two"><label class="field"><span>Cuota al mes (€)</span><input class="in" name="cuota" id="f-cuota" inputmode="decimal" value="${esc(inp(d.cuota))}"></label><label class="field"><span>Cuotas totales</span><input class="in" name="totales" id="f-tot" inputmode="numeric" value="${esc(d.totales)}"></label></div>
@@ -554,7 +567,7 @@ async function loadAll(){
   const by=c=>data.filter(d=>d.col===c).map(d=>({id:d.id,...d.data}));
   S.ing=by('ingresos');S.gas=by('gastos');S.aho=by('ahorros');S.deu=by('deudas');
   S.pag=Object.fromEntries(data.filter(d=>d.col==='pagos').map(d=>[d.id,d.data]));
-  const cf=data.find(d=>d.col==='config'&&d.id==='main'),base={alquiler:0,desde:today.slice(0,7),reparto:'nomina',pf:50,po:30,pac:10,pap:5,pin:5};S.cfg=cf?{...base,...cf.data}:base;
+  const cf=data.find(d=>d.col==='config'&&d.id==='main'),base={alquiler:0,desde:today.slice(0,7),reparto:'nomina',pf:50,pcol:10,pmet:10,pli:30};S.cfg=cf?{...base,...cf.data}:base;
   S.cfgReady=true;render();
 }
 const authErr=m=>/invalid login/i.test(m)?'Email o contraseña incorrectos.':/not confirmed/i.test(m)?'Falta confirmar el email: abre el correo que te ha llegado y luego entra aquí.':/already registered/i.test(m)?'Ese email ya tiene cuenta. Entra con tu contraseña.':/at least 6|weak/i.test(m)?'La contraseña tiene que tener al menos 6 caracteres.':/rate limit/i.test(m)?'Demasiados intentos. Espera unos minutos.':'No se ha podido: '+m;
@@ -588,7 +601,7 @@ document.addEventListener('submit',async e=>{
 },true);
 let started=false;
 async function onSession(session){
-  if(!session){S.db=null;started=false;S.hogarId=null;S.me=null;S.cfg={alquiler:798,desde:'2026-12',pf:50,po:30,pac:10,pap:5,pin:5};if(channel){sb.removeChannel(channel);channel=null}S.ing=[];S.gas=[];S.aho=[];S.deu=[];S.pag={};render();showAuth();return}
+  if(!session){S.db=null;started=false;S.hogarId=null;S.me=null;S.cfg={alquiler:798,desde:'2026-12',pf:50,pcol:10,pmet:10,pli:30};if(channel){sb.removeChannel(channel);channel=null}S.ing=[];S.gas=[];S.aho=[];S.deu=[];S.pag={};render();showAuth();return}
   S.email=session.user.email;start();
 }
 async function start(){

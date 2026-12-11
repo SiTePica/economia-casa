@@ -205,6 +205,7 @@ main{padding:20px 0 120px}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .field{display:grid;gap:6px;margin-bottom:14px}
+.field[hidden],[hidden]{display:none !important}
 .field>span{font-weight:600;font-size:15px}
 .in{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
 .in:focus-visible{outline:3px solid var(--green);outline-offset:1px}
@@ -282,7 +283,11 @@ const mLabel=m=>{const [y,mo]=m.split('-').map(Number);const s=new Date(y,mo-1,1
 const shift=(m,d)=>{let [y,mo]=m.split('-').map(Number);mo+=d;while(mo<1){mo+=12;y--}while(mo>12){mo-=12;y++}return `${y}-${pad(mo)}`};
 const inM=(x,m)=>String(x.fecha||'').slice(0,7)===m;
 const mdiff=(a,b)=>{const [ya,ma]=a.split('-').map(Number),[yb,mb]=b.split('-').map(Number);return (yb-ya)*12+(mb-ma)};
-const active=(x,m)=>{if(!x.recurrente)return inM(x,m);const d=String(x.fecha||'').slice(0,7);return d!==''&&d<=m&&(!x.hasta||m<=x.hasta)};
+const cadaN=x=>Math.max(1,Math.round(num(x.cada))||1);
+const active=(x,m)=>{if(!x.recurrente)return inM(x,m);const d=String(x.fecha||'').slice(0,7);return d!==''&&d<=m&&(!x.hasta||m<=x.hasta)&&mdiff(d,m)%cadaN(x)===0};
+const CADA=[['1','Cada mes'],['2','Cada 2 meses'],['3','Cada 3 meses'],['6','Cada 6 meses'],['12','Cada año']];
+const cadaTxt=x=>{const n=cadaN(x);return n===1?'cada mes':n===12?'cada año':`cada ${n} meses`};
+const proximo=(x,from)=>{const d=String(x.fecha||'').slice(0,7),n=cadaN(x);if(!d)return '';let m=d<from?shift(d,Math.ceil(mdiff(d,from)/n)*n):d;if(x.hasta&&m>x.hasta)return '';return m};
 const mShort=m=>mLabel(m).toLowerCase();
 const sum=a=>a.reduce((t,x)=>t+num(x.importe),0);
 
@@ -426,7 +431,7 @@ function itemRow(kind,x){
   if(kind==='aho')meta=[x.quien||'',x.tipo==='Metas'&&x.meta?(S.met.find(m=>m.id===x.meta)||{}).nombre:''].filter(Boolean).join(' · ');
   let dt=x.fecha?new Date(x.fecha+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'}):'';
   if(kind==='aho'&&x.fecha)dt=mShort(String(x.fecha).slice(0,7));
-  if(kind==='gas'&&x.recurrente)dt=x.hasta?`Cada mes hasta ${mShort(x.hasta)} · quedan ${mdiff(S.mes,x.hasta)+1} meses`:'Todos los meses';
+  if(kind==='gas'&&x.recurrente){const c=cadaTxt(x),nx=proximo(x,shift(S.mes,1));dt=(x.hasta?`${c[0].toUpperCase()+c.slice(1)} hasta ${mShort(x.hasta)}`:(cadaN(x)===1?'Todos los meses':c[0].toUpperCase()+c.slice(1)))+(cadaN(x)>1&&nx?` · próximo: ${mShort(nx)}`:'')}
   return `<button class="it" data-k="${kind}" data-id="${esc(x.id)}"><b>${esc(kind==='aho'?aName(x.tipo):(x.concepto||'Sin concepto'))}</b><em>${kind==='gas'?'−':'+'}${esc(eur(x.importe))}</em><small>${esc(dt)} · ${esc(meta)}${kind==='gas'?' '+tag(x.categoria):''}</small></button>`;
 }
 
@@ -473,7 +478,7 @@ function renderDeu(){
   const cur=today.slice(0,7),R=S.gas.filter(x=>x.recurrente);
   const plazos=R.filter(x=>x.hasta).sort((a,b)=>String(a.hasta).localeCompare(String(b.hasta))),sinfin=R.filter(x=>!x.hasta);
   const pers=plazos.filter(x=>x.deQuien!=='Común'),conj=plazos.filter(x=>x.deQuien==='Común');
-  const card=x=>{const ini=String(x.fecha).slice(0,7),tot=mdiff(ini,x.hasta)+1,pag=Math.max(0,Math.min(tot,mdiff(ini,cur)+1)),done=pag>=tot,pend=r2((tot-pag)*num(x.importe));
+  const card=x=>{const ini=String(x.fecha).slice(0,7),n=cadaN(x),tot=Math.floor(mdiff(ini,x.hasta)/n)+1,pag=Math.max(0,Math.min(tot,mdiff(ini,cur)<0?0:Math.floor(mdiff(ini,cur)/n)+1)),done=pag>=tot,pend=r2((tot-pag)*num(x.importe));
     return `<button class="card it" style="display:block;border:1px solid var(--line)" data-k="gas" data-id="${esc(x.id)}"><div class="head"><div class="who"><i class="dot" style="background:${COL[x.deQuien]||'var(--soft)'}"></i><h2>${esc(x.concepto)}</h2></div><span class="chip">${done?'Terminado':esc(x.deQuien)}</span></div>
     <div class="prog"><i style="width:${Math.min(100,pag/tot*100)}%"></i></div><div class="rs">${pag} de ${tot} cuotas de ${esc(eur(x.importe))} · termina en ${esc(mShort(x.hasta))}${done?'':' · quedan '+esc(eur(pend))}</div><div style="margin-top:8px">${tag(x.categoria)}</div></button>`};
   const sh=calc(S.mes).sh;
@@ -482,7 +487,7 @@ function renderDeu(){
   <div class="kv" style="margin:0 0 8px">${P.map(p=>`<div><span>Recurrentes de ${p} en ${esc(mShort(S.mes))}</span><em>${esc(eur(tot(R,p)))}</em></div>`).join('')}</div>
   <h3 class="sec">Deudas personales</h3>${pers.length?`<div class="grid">${pers.map(card).join('')}</div>`:'<p class="empty">Ninguna. Para el préstamo de la moto: + Recurrente, De quién: tu nombre, y pon hasta qué mes.</p>'}
   <h3 class="sec">Deudas conjuntas</h3>${conj.length?`<div class="grid">${conj.map(card).join('')}</div>`:'<p class="empty">Ninguna. Para algo que pagáis entre los dos a plazos: + Recurrente, De quién: Común.</p>'}
-  <h3 class="sec">Todos los meses</h3><div class="list">${sinfin.map(x=>itemRow('gas',x)).join('')||'<p class="empty">Ninguno. Para Spotify, Claude, Twitch o el gimnasio: + Recurrente y marca Todos los meses.</p>'}</div>`;
+  <h3 class="sec">Sin fecha de fin</h3><div class="list">${sinfin.map(x=>itemRow('gas',x)).join('')||'<p class="empty">Ninguno. Para Spotify, Claude, Twitch o el gimnasio: + Recurrente y marca Todos los meses.</p>'}</div>`;
 }
 
 const pctMsg=()=>{const t=r2(['pf','pcol','pmet','pli'].reduce((a,k)=>a+num(S.cfg[k]),0));return t===100?'Suman 100%.':`Ahora suman ${String(t).replace('.',',')}%: ajústalos para que sumen 100%.`};
@@ -545,6 +550,7 @@ function renderForm(){
   <div class="chips" id="f-sugs">${sugHTML(d.categoria)}</div>
   <div class="two"><label class="field"><span>Importe (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Fecha</span><input class="in" type="date" name="fecha" id="f-fecha" value="${esc(d.fecha)}"></label></div>
   <div class="field"><span>¿Se repite?</span>${seg('rep',['Solo este mes','Hasta un mes','Todos los meses'],d.rep)}</div>
+  <div class="field" id="f-cada" ${d.rep==='Solo este mes'?'hidden':''}><span>Cada cuánto os lo pasan</span><div class="seg" role="radiogroup">${CADA.map(([v,l])=>`<label><input type="radio" name="cada" value="${v}" ${String(d.cada||1)===v?'checked':''}><span>${l}</span></label>`).join('')}</div><small class="rs">Se cuenta desde el mes de la fecha. Por ejemplo, el agua cada 2 meses: pon la fecha del último recibo.</small></div>
   <label class="field" id="f-hasta" ${d.rep==='Hasta un mes'?'':'hidden'}><span>Hasta qué mes (inclusive)</span><input class="in" type="month" name="hasta" value="${esc(d.hasta||'')}"><small class="rs">Empieza en el mes de la fecha y se cuenta hasta este mes incluido.</small></label>
   <div class="field"><span>De quién es</span>${seg('deQuien',[...P,'Común'],d.deQuien)}</div>
   <div class="field"><span>Tipo</span>${seg('tipo',['Fijo','Personal','Ocio'],d.tipo)}</div>
@@ -593,7 +599,7 @@ document.addEventListener('change',e=>{
   if(e.target.name==='categoria'){const g=$('#f-sugs');if(g)g.innerHTML=sugHTML(e.target.value)}
   if(e.target.name==='categoria'&&S.form&&!S.form.id){const def=CDEF[e.target.value];if(def){const fm=$('#form');const t=fm.querySelector(`input[name=tipo][value="${def[0]}"]`);if(t)t.checked=true;if(def[1]){const q=fm.querySelector(`input[name=deQuien][value="${def[1]}"]`);if(q){q.checked=true;const p=$('#f-pag');if(p)p.hidden=false}}}}
   if(e.target.name==='tipo'&&S.form&&S.form.kind==='aho'){const m=$('#f-meta');if(m)m.hidden=e.target.value!=='Metas'}
-  if(e.target.name==='rep'){const h=$('#f-hasta');if(h)h.hidden=e.target.value!=='Hasta un mes'}
+  if(e.target.name==='rep'){const h=$('#f-hasta');if(h)h.hidden=e.target.value!=='Hasta un mes';const c=$('#f-cada');if(c)c.hidden=e.target.value==='Solo este mes'}
   if(e.target.name==='reparto'){S.cfg={...S.cfg,reparto:e.target.value==='A medias'?'mitad':'nomina'};
     if(S.db&&S.cfgReady)S.db.doc('config/main').set({...S.cfg}).catch(()=>{$('#c-msg').textContent='No se ha podido guardar.'});
     const cr=$('#c-rep');if(cr)cr.textContent=repMsg();renderHead(calc(S.mes));return}
@@ -614,7 +620,7 @@ document.addEventListener('submit',async e=>{
   else if(k==='aho'){data={importe:r2(num(fd.importe)),fecha:(fd.mes||S.mes)+'-01',quien:fd.quien,tipo:fd.tipo};if(fd.tipo==='Metas'&&fd.meta)data.meta=fd.meta;if(!(data.importe>0)){err.textContent='Pon un importe mayor que 0.';return}if(!fd.mes){err.textContent='Elige el mes.';return}}
   else{data={...fd,concepto:(fd.concepto||'').trim()||(fd.categoria||fd.tipo||''),importe:r2(num(fd.importe))};if(!(data.importe>0)){err.textContent='Pon un importe mayor que 0.';return}if(!data.fecha){err.textContent='Pon una fecha.';return}
     if(k==='gas')data.pagadoPor=data.deQuien==='Común'?'Cuenta conjunta':data.deQuien;
-    if(k==='gas'){data.recurrente=fd.rep!=='Solo este mes';data.hasta=fd.rep==='Hasta un mes'?(fd.hasta||''):'';delete data.rep;if(fd.rep==='Hasta un mes'&&!data.hasta){err.textContent='Elige hasta qué mes, o marca Todos los meses.';return}if(data.hasta&&data.hasta<data.fecha.slice(0,7)){err.textContent='El mes final no puede ser anterior a la fecha de inicio.';return}}}
+    if(k==='gas'){data.recurrente=fd.rep!=='Solo este mes';data.cada=data.recurrente?Math.max(1,num(fd.cada)||1):1;data.hasta=fd.rep==='Hasta un mes'?(fd.hasta||''):'';delete data.rep;if(fd.rep==='Hasta un mes'&&!data.hasta){err.textContent='Elige hasta qué mes, o marca Todos los meses.';return}if(data.hasta&&data.hasta<data.fecha.slice(0,7)){err.textContent='El mes final no puede ser anterior a la fecha de inicio.';return}}}
   const btn=e.target.querySelector('[type=submit]');btn.disabled=true;
   const antes=objetivos();
   try{await save(k,f.id,data);if(k!=='deu'&&data.fecha)S.mes=data.fecha.slice(0,7);S.form=null;renderForm();render();

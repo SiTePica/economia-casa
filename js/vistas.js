@@ -332,7 +332,7 @@ function renderResumen(r) {
     return comida + (meta > 0.004 || hecho > 0.004 ? `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas${plan - meta > 0.005 ? ', menos ' + esc(eur(r2(plan - meta))) + ' que se quedan en la común' : ''}.</p></div>` : '')+`${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
   })()}
   </section>
-  <div class="col2"><section class="card ${mh('Los dos')}${det}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap;text-align:right">${esc(eur(v))}${flecha(k, v)}</em></div>`).join('')}</div>${prev ? `<p class="rs">Las flechas comparan con el mes anterior${S.mes === curMes() ? ' hasta el mismo día' : ''}.</p>` : ''}` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
+  <div class="col2"><section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap;text-align:right">${esc(eur(v))}${flecha(k, v)}</em></div>`).join('')}</div>${prev ? `<p class="rs">Las flechas comparan con el mes anterior${S.mes === curMes() ? ' hasta el mismo día' : ''}.</p>` : ''}` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
   ${proximosHTML()}<div class="${S.detalle ? '' : 'det'}">${evolucionHTML()}</div>${btnDet}</div></div></div>`;
 }
 
@@ -556,8 +556,6 @@ function renderAju() {
   <label class="field"><span>De ese bolsillo, lo que es colchón o ahorro (€)</span><input class="in" id="b-colchon" inputmode="decimal" value="${esc(inp((c.banco || {}).colchon))}"></label>
   <div id="b-res">${cuadreHTML()}</div></section>
   <section class="card"><h2>Importar movimientos del banco</h2><p class="rs">Descarga el extracto de tu banco en CSV (en Revolut: Cuenta → Extracto → Excel/CSV) y elígelo aquí. Verás los gastos, con lo que ya está apuntado sin marcar, y eliges cuáles añadir. No se envía a ningún sitio.</p><label class="btn archivo" for="imp-file">Elegir archivo CSV</label><input type="file" id="imp-file" accept=".csv,text/csv" hidden><p class="rs over" id="imp-msg"></p></section>
-  <section class="card"><h2>Copia de seguridad</h2><p class="rs">Descarga todos vuestros datos en un archivo, por si pasa algo. Guárdalo en un sitio seguro: tiene vuestras cifras.</p><button class="btn" id="bajar-datos">Descargar mis datos</button></section>
-  <section class="card"><h2>Tutorial</h2><p class="rs">Una guía corta de cómo funciona la app.</p><button class="btn" id="ver-tutorial">Ver el tutorial</button></section>
   <section class="card"><h2>Ahorro de cada mes</h2><p class="rs">La cuenta común se lleva lo que cuestan alquiler, fijos y comida. Del resto de la nómina de ese mes, esto va al ahorro, primero el colchón; lo demás es vuestro libre. Si un mes se cobra menos, el ahorro se recorta antes que el libre.</p><div class="two">
   <label class="field"><span>Colchón % de la nómina</span><input class="in" id="c-pcol" inputmode="decimal" value="${esc(inp(c.pcol))}"></label>
   <label class="field"><span>Metas % de la nómina</span><input class="in" id="c-pmet" inputmode="decimal" value="${esc(inp(c.pmet))}"></label></div>
@@ -565,7 +563,7 @@ function renderAju() {
   <label class="field"><span>Colchón que ya teníais antes de usar la app (€)</span><input class="in" id="c-colchonInicial" inputmode="decimal" value="${esc(inp(c.colchonInicial || ''))}"></label>
   <label class="field"><span>Objetivo total del colchón (€)</span><input class="in" id="c-colchonObj" inputmode="decimal" value="${esc(inp(c.colchonObj || ''))}" placeholder="Por ejemplo, 3 meses de gastos"></label>
   <p class="rs" id="c-sum">${pctMsg()}</p><p class="err" id="c-msg"></p></section>
-  <section class="card"><h2>Tu cuenta</h2><p class="rs">Has entrado como <b>${esc(S.email || '')}</b>.</p><p class="rs">Los dos veis los mismos datos al momento. Cada uno entra con su email y su contraseña.</p><div class="acts"><button class="btn" id="logout">Cerrar sesión</button></div></section></div>`;
+  <section class="card"><h2>Tu cuenta</h2><p class="rs">Has entrado como <b>${esc(S.email || '')}</b>.</p><p class="rs">Los dos veis los mismos datos al momento. Cada uno entra con su email y su contraseña.</p><div class="acts"><button class="btn" id="ver-tutorial">Ver el tutorial</button><button class="btn" id="logout">Cerrar sesión</button></div></section></div>`;
 }
 
 function render() {

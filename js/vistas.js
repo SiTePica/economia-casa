@@ -144,6 +144,31 @@ function proximosHTML() {
       `<div class="pg ${pasado(o) ? 'pasado' : ''}"><b class="dia">${o.dia ? o.dia : '·'}</b><span>${esc(o.nombre)}<small> ${esc(o.quien)}</small></span><em>${esc(eur(o.importe))}</em></div>`;
   return `<section class="card ${mh('Los dos')}"><div class="head"><h2>Pagos del mes</h2></div><div class="plist">${l.map(fila).join('')}</div><p class="rs">${hoyD ? 'Por pagar desde hoy: ' + esc(eur(pendTot)) + '. ' : ''}Lo de la cuenta común este mes suma ${esc(eur(comun))}.</p></section>`;
 }
+// Card with the last six months: what came in, what went out and what was saved (colchón + metas).
+function evolucionHTML() {
+  const todos = [];
+  for (let i = 5; i >= 0; i--) {
+    const m = shift(S.mes, -i),
+      r = calc(m);
+    todos.push({ m, entra: r.entra, sale: r.sale, aho: r2(r.colchon + r.metas) });
+  }
+  const ini = todos.findIndex((d) => d.entra > 0 || d.sale > 0),
+    d = ini < 0 ? [] : todos.slice(ini);
+  if (d.length < 2)
+    return `<section class="card ${mh('Los dos')}"><div class="head"><h2>Últimos meses</h2></div><p class="rs">Cuando tengáis apuntados dos meses, aquí veréis cómo van cambiando lo que entra, lo que sale y lo que ahorráis.</p></section>`;
+  const mx = Math.max(1, ...d.flatMap((x) => [x.entra, x.sale, x.aho])),
+    h = (v) => Math.max(v > 0 ? 3 : 0, Math.round((v / mx) * 100)),
+    a = d[d.length - 1],
+    b = d[d.length - 2],
+    dif = r2(a.aho - b.aho);
+  const cols = d
+    .map(
+      (x) =>
+        `<div class="evm"><div class="evb"><i style="height:${h(x.entra)}%;background:var(--fijo)" title="Entra ${esc(eur(x.entra))}"></i><i style="height:${h(x.sale)}%;background:var(--coral)" title="Sale ${esc(eur(x.sale))}"></i><i style="height:${h(x.aho)}%;background:var(--aho)" title="Ahorrado ${esc(eur(x.aho))}"></i></div><small class="${x.m === S.mes ? 'evact' : ''}">${esc(mShort(x.m).split(' ')[0].slice(0, 3))}</small></div>`,
+    )
+    .join('');
+  return `<section class="card ${mh('Los dos')}"><div class="head"><h2>Últimos meses</h2></div><div class="evleg"><span><i style="background:var(--fijo)"></i>Entra</span><span><i style="background:var(--coral)"></i>Sale</span><span><i style="background:var(--aho)"></i>Ahorrado</span></div><div class="ev">${cols}</div><p class="rs">${dif === 0 ? 'Ahorráis lo mismo que el mes anterior' : dif > 0 ? 'Ahorráis ' + esc(eur(dif)) + ' más que el mes anterior' : 'Ahorráis ' + esc(eur(-dif)) + ' menos que el mes anterior'} (${esc(eur(a.aho))} frente a ${esc(eur(b.aho))}).</p></section>`;
+}
 const mh = (v) => (S.view === v ? '' : 'mhide');
 function renderResumen(r) {
   const cats = {};
@@ -203,7 +228,7 @@ function renderResumen(r) {
   })()}
   </section>
   <div class="col2"><section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
-  ${proximosHTML()}</div></div></div>`;
+  ${proximosHTML()}${evolucionHTML()}</div></div></div>`;
 }
 
 function itemRow(kind, x) {

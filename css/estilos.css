@@ -1120,3 +1120,54 @@ main {
   align-content: start;
   min-width: 0;
 }
+.evleg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--soft);
+}
+.evleg i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+.ev {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin: 12px 0 6px;
+}
+.evm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.evb {
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+  justify-content: center;
+  height: 110px;
+  width: 100%;
+}
+.evb i {
+  display: block;
+  width: 28%;
+  max-width: 14px;
+  border-radius: 4px 4px 0 0;
+}
+.evm small {
+  font-size: 12.5px;
+  color: var(--soft);
+}
+.evm small.evact {
+  color: var(--ink);
+  font-weight: 700;
+}

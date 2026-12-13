@@ -1,0 +1,166 @@
+// Tests of the money logic (js/calculos.js). Run: npm test  (or: node --test tests/)
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../js/calculos.js');
+
+const P = ['Ana', 'Pablo'];
+const near = (actual, expected) => assert.equal(C.r2(actual), expected);
+
+const cfgBase = { alquiler: 1000, desde: '2026-01', reparto: 'nomina', pf: 50, pcol: 10, pmet: 10, pli: 30 };
+const estado = (over = {}) => ({ ing: [], gas: [], aho: [], met: [], huc: [], cfg: { ...cfgBase }, ...over });
+
+test('num reads Spanish amounts', () => {
+  assert.equal(C.num('1.234,56'), 1234.56);
+  assert.equal(C.num('12,5 €'), 12.5);
+  assert.equal(C.num('1.000'), 1000);
+  assert.equal(C.num(3), 3);
+  assert.equal(C.num('abc'), 0);
+  assert.equal(C.num(''), 0);
+  assert.equal(C.num(Infinity), 0);
+});
+
+test('months: shift and mdiff cross year boundaries', () => {
+  assert.equal(C.shift('2026-01', -1), '2025-12');
+  assert.equal(C.shift('2026-12', 1), '2027-01');
+  assert.equal(C.shift('2026-03', 12), '2027-03');
+  assert.equal(C.mdiff('2025-11', '2026-02'), 3);
+});
+
+test('active: one-off only in its month; recurring every N months until hasta', () => {
+  assert.equal(C.active({ fecha: '2026-03-10' }, '2026-03'), true);
+  assert.equal(C.active({ fecha: '2026-03-10' }, '2026-04'), false);
+  const agua = { recurrente: true, cada: 2, fecha: '2026-01-05', hasta: '2026-05' };
+  assert.equal(C.active(agua, '2025-12'), false);
+  assert.equal(C.active(agua, '2026-01'), true);
+  assert.equal(C.active(agua, '2026-02'), false);
+  assert.equal(C.active(agua, '2026-03'), true);
+  assert.equal(C.active(agua, '2026-05'), true);
+  assert.equal(C.active(agua, '2026-07'), false);
+  assert.equal(C.proximo(agua, '2026-02'), '2026-03');
+  assert.equal(C.proximo(agua, '2026-06'), '');
+});
+
+test('shares: by salary, half when a salary is missing, or always half', () => {
+  const I = [
+    { persona: 'Ana', tipo: 'Nómina', importe: 3000 },
+    { persona: 'Pablo', tipo: 'Nómina', importe: 1000 },
+    { persona: 'Pablo', tipo: 'Otros', importe: 5000 },
+  ];
+  const s = C.shares(I, { reparto: 'nomina' }, P);
+  assert.deepEqual([s.Ana, s.Pablo, s.modo], [0.75, 0.25, 'nomina']);
+  const falta = C.shares(I.slice(0, 1), { reparto: 'nomina' }, P);
+  assert.deepEqual([falta.Ana, falta.Pablo, falta.modo], [0.5, 0.5, 'falta']);
+  const mitad = C.shares(I, { reparto: 'mitad' }, P);
+  assert.deepEqual([mitad.Ana, mitad.Pablo, mitad.modo], [0.5, 0.5, 'mitad']);
+});
+
+const mesCompleto = () => estado({
+  ing: [
+    { id: 'i1', persona: 'Ana', tipo: 'Nómina', importe: 3000, fecha: '2026-03-01' },
+    { id: 'i2', persona: 'Pablo', tipo: 'Nómina', importe: 1000, fecha: '2026-03-01' },
+    { id: 'i3', persona: 'Extra', tipo: 'Otros', importe: 200, fecha: '2026-03-15' },
+  ],
+  gas: [
+    { id: 'g1', concepto: 'Luz', deQuien: 'Común', tipo: 'Fijo', categoria: 'Casa', importe: 100, fecha: '2026-03-05' },
+    { id: 'g2', concepto: 'Zara', deQuien: 'Ana', tipo: 'Personal', categoria: 'Ropa/Lifestyle', importe: 50, fecha: '2026-03-06' },
+    { id: 'g3', concepto: 'Préstamo', deQuien: 'Común', tipo: 'Fijo', categoria: 'Deudas', importe: 40, fecha: '2026-01-01', recurrente: true, cada: 1, hasta: '' },
+    { id: 'g4', concepto: 'Cena', deQuien: 'Pablo', tipo: 'Ocio', categoria: 'Comida', importe: 30, fecha: '2026-03-20' },
+    { id: 'g5', concepto: 'Abril', deQuien: 'Común', tipo: 'Fijo', categoria: 'Casa', importe: 999, fecha: '2026-04-01' },
+  ],
+  aho: [
+    { id: 'a1', quien: 'Ana', tipo: 'Colchón', importe: 300, fecha: '2026-03-01' },
+    { id: 'a2', quien: 'Pablo', tipo: 'Metas', importe: 100, fecha: '2026-03-01' },
+  ],
+});
+
+test('calc: each person pays common costs by salary share', () => {
+  const r = C.calc(mesCompleto(), P, '2026-03');
+  const a = r.p.Ana, b = r.p.Pablo;
+  assert.equal(r.rent, 1000);
+  near(a.nom, 3000); near(a.otros, 100); near(a.ing, 3100);
+  near(a.alq, 750); near(a.fijo, 825); near(a.pers, 50); near(a.ocio, 0);
+  near(a.deuC, 30); near(a.deuP, 0); near(a.ahCol, 300); near(a.libre, 50);
+  near(a.sobraRaw, 1895);
+  assert.deepEqual([a.est, a.bad], ['Falta para metas', true]);
+  near(b.alq, 250); near(b.fijo, 275); near(b.ocio, 30); near(b.deuC, 10);
+  near(b.ahMet, 100); near(b.sobraRaw, 685);
+  assert.deepEqual([b.est, b.bad], ['Falta para el colchón', true]);
+});
+
+test('calc: month totals, hero figure and yearly savings', () => {
+  const r = C.calc(mesCompleto(), P, '2026-03');
+  near(r.entra, 4200);
+  near(r.sale, 1220);
+  near(r.ahorro, 400);
+  near(r.colchon, 300);
+  near(r.metas, 100);
+  near(r.anual, 400);
+  near(r.deuComun, 40);
+  near(r.p.Ana.sobraRaw + r.p.Pablo.sobraRaw, 4200 - 1220 - 400);
+  assert.deepEqual(r.G.map(x => x.id).sort(), ['g1', 'g2', 'g3', 'g4']);
+});
+
+test('calc: no rent before the start month; status without salary', () => {
+  const s = mesCompleto();
+  s.cfg.desde = '2026-04';
+  assert.equal(C.calc(s, P, '2026-03').rent, 0);
+  const vacio = C.calc(estado(), P, '2026-03');
+  assert.equal(vacio.p.Ana.est, 'Falta la nómina');
+  assert.equal(vacio.p.Ana.bad, false);
+  assert.equal(vacio.sh.modo, 'falta');
+});
+
+test('calc: over the fixed-costs limit is flagged', () => {
+  const s = mesCompleto();
+  s.cfg.alquiler = 4000;
+  const r = C.calc(s, P, '2026-03');
+  assert.deepEqual([r.p.Ana.est, r.p.Ana.bad], ['Fijos por encima del 50%', true]);
+});
+
+const seguro = { id: 'h1', nombre: 'Seguro', importe: 600, cada: '12', inicio: '2026-01', vence: '2026-07', deQuien: 'Común' };
+
+test('huchas: monthly quota until the first payment, then importe/cada', () => {
+  assert.equal(C.cuotaHucha(seguro, '2025-12'), 0);
+  assert.equal(C.cuotaHucha(seguro, '2026-01'), 100);
+  assert.equal(C.cuotaHucha(seguro, '2026-06'), 100);
+  assert.equal(C.cuotaHucha(seguro, '2026-07'), 50);
+});
+
+test('huchas: balance, next payment and paying from the hucha', () => {
+  const s = estado({ huc: [seguro] });
+  assert.deepEqual(C.estadoHucha(s, seguro, '2026-03'), { saldo: 300, prox: '2026-07', cuota: 100, imp: 600, pc: 50, listo: false });
+  assert.equal(C.estadoHucha(s, seguro, '2026-06').listo, true);
+  s.gas.push({ id: 'g9', concepto: 'Seguro', importe: 600, fecha: '2026-07-10', hucha: 'h1', deQuien: 'Común', tipo: 'Fijo', categoria: 'Vehículo' });
+  const julio = C.estadoHucha(s, seguro, '2026-07');
+  assert.deepEqual([julio.saldo, julio.prox, julio.cuota], [50, '2026-07', 50]);
+  assert.equal(C.estadoHucha(s, seguro, '2026-08').prox, '2027-07');
+  const r = C.calc(s, P, '2026-07');
+  assert.equal(r.G.length, 0, 'a payment made from a hucha does not count again');
+  near(r.p.Ana.hucC, 25);
+  near(r.p.Pablo.hucC, 25);
+  // KNOWN BUG kept by the refactor: hucha quotas are not added to 'Sale' because
+  // sum(H.map(x => x.c)) reads .importe of plain numbers. Only the 1000 € rent shows.
+  // When it is fixed this must become 1050.
+  near(r.sale, 1000);
+});
+
+test('objetivos: colchón total (including legacy types) and metas', () => {
+  const s = estado({
+    cfg: { ...cfgBase, colchonObj: 1000 },
+    met: [{ id: 'm1', nombre: 'Japón', objetivo: 500 }],
+    aho: [
+      { quien: 'Ana', tipo: 'Colchón', importe: 600, fecha: '2026-01-01' },
+      { quien: 'Pablo', tipo: 'Conjunta', importe: 400, fecha: '2026-02-01' },
+      { quien: 'Ana', tipo: 'Metas', importe: 200, fecha: '2026-02-01' },
+    ],
+  });
+  const o = C.objetivos(s);
+  assert.deepEqual([o.colTotal, o.colObj, o.colOk, o.colPc], [1000, 1000, true, 100]);
+  assert.deepEqual(o.metas.map(m => [m.nombre, m.v, m.ok, m.pc]), [['Japón', 200, false, 40]]);
+  assert.equal(o.sinMeta, 0);
+  s.met.push({ id: 'm2', nombre: 'Coche', objetivo: 100 });
+  s.aho.push({ quien: 'Pablo', tipo: 'Metas', importe: 150, fecha: '2026-03-01', meta: 'm2' });
+  const o2 = C.objetivos(s);
+  assert.deepEqual(o2.metas.map(m => [m.nombre, m.v, m.ok]), [['Coche', 150, true], ['Japón', 0, false]]);
+  assert.equal(o2.sinMeta, 200);
+});

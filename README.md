@@ -1,6 +1,30 @@
 # Economía de casa (versión con Supabase)
 
-La web es un solo archivo: `index.html`. Los datos se guardan en Supabase, en el proyecto **economia-casa** de tu cuenta (región París).
+La web es estática (sin instalar nada ni compilar): `index.html` más las carpetas `css/` y `js/`. Los datos se guardan en Supabase, en el proyecto **economia-casa** de tu cuenta (región París).
+
+## Estructura del código
+
+| Archivo | Qué contiene |
+| --- | --- |
+| `index.html` | La página: cabecera, pestañas y huecos donde se pinta cada pantalla. |
+| `css/estilos.css` | Todos los estilos. |
+| `js/calculos.js` | La lógica del dinero: reparto de la nómina, parte de cada uno en lo común, recurrentes, huchas y objetivos. Funciones puras, con tests. |
+| `js/estado.js` | Estado de la app, nombres, categorías y formato de importes y fechas. |
+| `js/vistas.js` | Las pantallas: Resumen, Movimientos, Ahorros, Recurrentes y Ajustes. |
+| `js/formularios.js` | Guardar y borrar, formularios y botones. |
+| `js/supabase.js` | Conexión con Supabase, carga de datos, tiempo real y login. |
+
+Los scripts se cargan en ese orden desde `index.html` y comparten las mismas variables, así que el orden importa.
+
+## Tests
+
+Con [Node.js](https://nodejs.org) 20 o más nuevo, sin instalar nada más:
+
+```sh
+npm test
+```
+
+Prueban `js/calculos.js`. Si cambias cómo se calcula algo, añade o ajusta su test en `tests/calculos.test.js`.
 
 ## Cómo funciona la seguridad
 
@@ -13,7 +37,7 @@ La web es un solo archivo: `index.html`. Los datos se guardan en Supabase, en el
 ## Publicarla gratis en GitHub Pages
 
 1. Crea un repositorio nuevo en GitHub, por ejemplo `economia-casa`.
-2. Sube `index.html` a la raíz del repositorio.
+2. Sube a la raíz del repositorio `index.html`, `.nojekyll` y las carpetas `css/` y `js/`. Sin las carpetas la web sale en blanco.
 3. En el repositorio, ve a Settings → Pages y elige desplegar desde la rama `main`, carpeta raíz.
 4. En un minuto tendrás la web en `https://TU-USUARIO.github.io/economia-casa/`.
 

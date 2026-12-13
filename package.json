@@ -1,0 +1,8 @@
+{
+  "name": "economia-casa",
+  "private": true,
+  "description": "Economía de casa: web estática con Supabase. Sin dependencias ni paso de build.",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\""
+  }
+}

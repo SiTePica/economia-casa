@@ -1,0 +1,363 @@
+// Screens: header, Resumen, Movimientos, Ahorros, Recurrentes and Ajustes.
+// Classic script: shares the page's global scope with the other js/ files (see index.html for load order).
+function renderHead(r) {
+  $('#mlabel').textContent = mLabel(S.mes);
+  $('#hoy').hidden = S.mes === today.slice(0, 7);
+  $('#hbig').textContent = eur(P.reduce((s, p) => s + r.p[p].sobraRaw, 0));
+  $('#hsub').innerHTML =
+    `<span>Entra ${esc(eur(r.entra))}</span><span>Sale ${esc(eur(r.sale))}</span><span>Ahorrado ${esc(eur(r.ahorro))}</span>`;
+  document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.t === S.tab));
+}
+
+function meterRow(color, label, val, info, pct, over) {
+  return `<div class="row"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em class="${over ? 'over' : ''}">${esc(eur(val))}</em></div>${pct == null ? '' : `<div class="meter"><i style="width:${Math.min(100, Math.max(0, pct))}%;background:${over ? 'var(--coral)' : color}"></i></div>`}${info ? `<div class="rs">${info}</div>` : ''}</div>`;
+}
+
+function planRow(color, label, pct, plan, real, kind) {
+  const left = r2(plan - real),
+    over = kind === 'gasto' ? left < 0 : false;
+  let info;
+  if (kind === 'gasto')
+    info =
+      left >= 0
+        ? `Llevas ${esc(eur(real))} · te quedan ${esc(eur(left))}`
+        : `Llevas ${esc(eur(real))} · te has pasado ${esc(eur(-left))}`;
+  else
+    info =
+      left > 0
+        ? `Apartado ${esc(eur(real))} · faltan ${esc(eur(left))}`
+        : `Apartado ${esc(eur(real))} · objetivo cumplido`;
+  return `<div class="row"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(plan))}<small class="pct"> · ${esc(pct)}%</small></em></div><div class="meter"><i style="width:${plan > 0 ? Math.min(100, (real / plan) * 100) : 0}%;background:${over ? 'var(--coral)' : color}"></i></div><div class="rs ${over ? 'over' : ''}">${info}</div></div>`;
+}
+function personCard(p, x) {
+  const c = S.cfg,
+    ing = x.ing || 1,
+    w = (v) => Math.max(0, (v / ing) * 100),
+    pl = (pc) => r2((x.nom * num(pc)) / 100);
+  return `<section class="card ${mh(p)}"><div class="head"><div class="who"><i class="dot" style="background:${COL[p]}"></i><h2>${p}</h2></div><span class="chip ${x.bad ? 'bad' : ''}">${esc(x.est)}</span></div>
+  <div class="inc">Nómina del mes<b>${esc(eur(x.nom))}</b>${x.otros ? `<span class="rs">+ ${esc(eur(x.otros))} de otros ingresos, que van enteros a tu libre</span>` : ''}</div>
+  <div class="split" aria-hidden="true"><i style="width:${w(x.fijo)}%;background:var(--fijo)"></i><i style="width:${w(x.deuP + x.deuC)}%;background:var(--deu)"></i><i style="width:${w(x.ahCol)}%;background:var(--aho)"></i><i style="width:${w(x.ahMet)}%;background:var(--met)"></i><i style="width:${w(x.pers + x.ocio)}%;background:var(--ocio)"></i><i style="width:${w(x.ahP)}%;background:var(--ahp)"></i><i style="width:${w(x.ahI)}%;background:var(--inv)"></i></div>
+  ${x.nom ? '' : '<p class="empty" style="margin:0 0 12px">Apunta la nómina en + Ingreso (tipo Nómina) para ver tu reparto.</p>'}
+  <div class="side" role="group" aria-label="Ver">${[
+    ['comun', 'Lo común'],
+    ['personal', 'Lo personal'],
+  ]
+    .map(([k, l]) => `<button data-side="${k}" aria-pressed="${(S.side || 'comun') === k}">${l}</button>`)
+    .join('')}</div>
+  ${S.side === 'personal' ? panelPersonal(x, pl) : panelComun(x, pl)}
+  </section>`;
+}
+
+// Recuadro grande con anillo de progreso
+function tile(color, title, real, plan, kind, extra = '') {
+  const p = plan > 0 ? Math.round((real / plan) * 100) : 0,
+    over = kind === 'gasto' && r2(real) > r2(plan);
+  const left = r2(plan - real);
+  const info = !(plan > 0)
+    ? 'Sin nómina apuntada este mes'
+    : kind === 'gasto'
+      ? left >= 0
+        ? `de ${esc(eur(plan))} · te quedan ${esc(eur(left))}`
+        : `de ${esc(eur(plan))} · te has pasado ${esc(eur(-left))}`
+      : left > 0
+        ? `de ${esc(eur(plan))} · faltan ${esc(eur(left))}`
+        : `de ${esc(eur(plan))} · objetivo cumplido`;
+  return `<div class="tile"><div class="ring" style="--p:${Math.min(100, Math.max(0, p))};--c:${over ? 'var(--coral)' : color}"><span>${p}%</span></div><div class="tx"><div class="tt"><i class="sq" style="background:${color}"></i>${title}</div><b class="${over ? 'over' : ''}">${esc(eur(real))}</b><div class="rs ${over ? 'over' : ''}">${info}</div>${extra}</div></div>`;
+}
+function panelComun(x, pl) {
+  const c = S.cfg;
+  return `<div class="tiles">
+  ${tile('var(--fijo)', 'Cuenta común', x.fijo, pl(c.pf), 'gasto', `<div class="rs">Incluye ${esc(eur(x.alq))} de alquiler</div>`)}
+  ${tile('var(--aho)', 'Colchón', x.ahCol, pl(c.pcol), 'ahorro')}
+  ${tile('var(--met)', 'Metas', x.ahMet, pl(c.pmet), 'ahorro')}
+  </div>
+  <div class="kv" style="margin-top:12px"><div><span><i class="sq" style="background:var(--deu)"></i>Deudas conjuntas (tu parte)</span><em>${esc(eur(x.deuC))}</em></div></div>`;
+}
+function panelPersonal(x, pl) {
+  const c = S.cfg,
+    lib = r2(pl(c.pli) + x.otros),
+    bar = (color, label, v) =>
+      `<div class="mini"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(v))}</em></div><div class="meter"><i style="width:${lib > 0 ? Math.min(100, (v / lib) * 100) : 0}%;background:${color}"></i></div></div>`;
+  return `<div class="tiles">
+  ${tile('var(--ocio)', 'Libre', x.libre, lib, 'gasto')}
+  </div>
+  <h3 class="sub">En qué se va tu libre</h3>
+  ${bar('var(--ocio)', 'Gastos personales y ocio', x.pers + x.ocio)}
+  ${bar('var(--ahp)', 'Ahorro personal', x.ahP)}
+  ${bar('var(--inv)', 'Inversión', x.ahI)}
+  ${bar('var(--deu)', 'Deudas personales', x.deuP)}
+  ${x.hucP + x.hucC ? bar('var(--fijo)', 'Huchas (seguro, mantenimiento…)', x.hucP + x.hucC) : ''}
+  <p class="rs">Tu libre es tu ${esc(String(c.pli))}% de la nómina (lo que queda después de la cuenta común, el colchón y las metas)${x.otros ? ', más ' + esc(eur(x.otros)) + ' de otros ingresos' : ''}. De ahí salen tus gastos, tu ahorro personal, tu inversión y tus deudas.</p>`;
+}
+
+const viewsList = () => [
+  ['Los dos', 'var(--fijo)', 'Fijos, cuentas comunes y en qué se va el dinero'],
+  [P[0], 'var(--luis)', 'Su nómina y sus apartados'],
+  [P[1], 'var(--estela)', 'Su nómina y sus apartados'],
+];
+const mh = (v) => (S.view === v ? '' : 'mhide');
+function renderResumen(r) {
+  const cats = {};
+  for (const g of r.G) {
+    cats[g.categoria || 'Otros'] = (cats[g.categoria || 'Otros'] || 0) + num(g.importe);
+  }
+  if (r.rent) cats['Casa'] = (cats['Casa'] || 0) + r.rent;
+  const ce = Object.entries(cats).sort((a, b) => b[1] - a[1]),
+    mx = ce[0]?.[1] || 1;
+  const pick = S.view
+    ? ''
+    : `<div class="pick"><h2>¿Qué quieres ver?</h2>${viewsList()
+        .map(
+          ([v, c, d]) =>
+            `<button data-vsel="${v}"><i class="dot" style="background:${c}"></i><span>${v}<small>${d}</small></span></button>`,
+        )
+        .join('')}</div>`;
+  const vsel = S.view
+    ? `<div class="vsel" role="group" aria-label="Ver">${viewsList()
+        .map(
+          ([v, c]) =>
+            `<button class="fil" data-vsel="${v}" aria-pressed="${v === S.view}"><i class="dot" style="background:${c}"></i>${v}</button>`,
+        )
+        .join('')}</div>`
+    : '';
+  return `${pick}${vsel}<div class="resumen"><div class="grid">${P.map((p) => personCard(p, r.p[p])).join('')}</div>
+  <div class="grid both"><section class="card ${mh('Los dos')}"><div class="head"><h2>Los dos</h2></div><div class="kv">
+  <div><span>Reparto de comunes</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + pct(r.sh[p]) + '</span>').join('')}</em></div>
+  ${r.sh.modo === 'falta' ? '<p class="rs" style="margin:-4px 0 6px">A medias hasta que estén las dos nóminas del mes.</p>' : ''}
+  <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent ? (r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.rent * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.rent / 2)) + ' cada uno</span>') : ''}</em></div>
+  <div><span>A la cuenta común (fijos)</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + esc(eur(r2((r.p[p].nom * num(S.cfg.pf)) / 100))) + '</span>').join('')}</em></div>
+  <div><span>Deudas conjuntas al mes</span><em><span class="ln">${esc(eur(r.deuComun))}</span>${r.deuComun ? (r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.deuComun * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.deuComun / 2)) + ' cada uno</span>') : ''}</em></div>
+  <div><span>Colchón este mes</span><em>${esc(eur(r.colchon))} de ${esc(eur(P.reduce((t, p) => t + r2((r.p[p].nom * num(S.cfg.pcol)) / 100), 0)))}</em></div>
+  <div><span>Metas este mes</span><em>${esc(eur(r.metas))} de ${esc(eur(P.reduce((t, p) => t + r2((r.p[p].nom * num(S.cfg.pmet)) / 100), 0)))}</em></div>
+  <div><span>Colchón y metas en ${esc(r.anyo)}</span><em>${esc(eur(r.anual))}</em></div>
+  ${(() => {
+    const o = objetivos();
+    const f = (n, v, ob, ok) =>
+      `<div><span>${n}</span><em>${ok ? '<span class="ln okc">✓ Conseguido</span>' : ''}<span class="ln">${esc(eur(v))} de ${esc(eur(ob))}</span></em></div>`;
+    return (
+      (o.colObj > 0 ? f('Objetivo colchón', o.colTotal, o.colObj, o.colOk) : '') +
+      o.metas
+        .filter((m) => m.o > 0)
+        .map((m) => f('Meta: ' + esc(m.nombre), m.v, m.o, m.ok))
+        .join('')
+    );
+  })()}
+  </div></section>
+  <section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section></div></div>`;
+}
+
+function itemRow(kind, x) {
+  let meta = '';
+  if (kind === 'gas')
+    meta = [x.deQuien, x.tipo, x.deQuien === 'Común' ? 'cuenta conjunta' : ''].filter(Boolean).join(' · ');
+  if (kind === 'ing')
+    meta = [x.persona === 'Extra' ? 'Extra (a medias)' : x.persona, x.tipo].filter(Boolean).join(' · ');
+  if (kind === 'aho')
+    meta = [x.quien || '', x.tipo === 'Metas' && x.meta ? (S.met.find((m) => m.id === x.meta) || {}).nombre : '']
+      .filter(Boolean)
+      .join(' · ');
+  let dt = x.fecha ? new Date(x.fecha + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
+  if (kind === 'aho' && x.fecha) dt = mShort(String(x.fecha).slice(0, 7));
+  if (kind === 'gas' && x.recurrente) {
+    const c = cadaTxt(x),
+      nx = proximo(x, shift(S.mes, 1));
+    dt =
+      (x.hasta
+        ? `${c[0].toUpperCase() + c.slice(1)} hasta ${mShort(x.hasta)}`
+        : cadaN(x) === 1
+          ? 'Todos los meses'
+          : c[0].toUpperCase() + c.slice(1)) + (cadaN(x) > 1 && nx ? ` · próximo: ${mShort(nx)}` : '');
+  }
+  return `<button class="it" data-k="${kind}" data-id="${esc(x.id)}"><b>${esc(kind === 'aho' ? aName(x.tipo) : x.concepto || 'Sin concepto')}</b><em>${kind === 'gas' ? '−' : '+'}${esc(eur(x.importe))}</em><small>${esc(dt)} · ${esc(meta)}${kind === 'gas' ? ' ' + tag(x.categoria) : ''}</small></button>`;
+}
+
+const norm = (v) =>
+  String(v ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+const hay = (k, x) =>
+  norm(
+    [
+      x.concepto,
+      x.categoria,
+      x.deQuien,
+      x.pagadoPor,
+      x.tipo,
+      x.persona,
+      x.quien,
+      k === 'aho' ? aName(x.tipo) : '',
+      inp(x.importe),
+      eur(x.importe),
+      x.fecha ? mShort(String(x.fecha).slice(0, 7)) : '',
+      k === 'gas' ? 'gasto' : k === 'ing' ? 'ingreso' : 'ahorro',
+    ].join(' '),
+  );
+function renderMov(r) {
+  const f = S.fil;
+  return `<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="in" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar: Spotify, luz, gato…" aria-label="Buscar movimientos" value="${esc(S.q)}"></div>
+  <div class="filters">${['Todos', ...P, 'Común'].map((o) => `<button class="fil" data-f="${o}" aria-pressed="${o === f}">${o}</button>`).join('')}</div>
+  <div id="movlist">${movList(r)}</div>`;
+}
+function movList(r) {
+  const f = S.fil,
+    qs = norm(S.q).trim().split(/\s+/).filter(Boolean),
+    buscando = qs.length > 0;
+  const keepG = (x) => f === 'Todos' || x.deQuien === f,
+    keepI = (x) => f === 'Todos' || x.persona === f,
+    keepA = (x) => f === 'Todos' || x.quien === f;
+  const match = (k) => (x) => {
+    if (!buscando) return true;
+    const h = hay(k, x);
+    return qs.every((w) => h.includes(w));
+  };
+  const bySort = (a) => [...a].sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)));
+  const src = buscando ? { G: S.gas, I: S.ing, A: S.aho } : { G: r.G, I: r.I, A: r.A };
+  const G = bySort(src.G.filter(keepG).filter(match('gas'))),
+    I = bySort(src.I.filter(keepI).filter(match('ing'))),
+    A = bySort(src.A.filter(keepA).filter(match('aho')));
+  const n = G.length + I.length + A.length;
+  const rentRow =
+    !buscando && r.rent && (f === 'Todos' || f === 'Común')
+      ? `<div class="it" style="cursor:default"><b>Alquiler</b><em>−${esc(eur(r.rent))}</em><small>Automático · Común · Fijo · cada uno su parte ${tag('Casa')}</small></div>`
+      : '';
+  const hucRows = buscando
+    ? ''
+    : r.H.filter((x) => f === 'Todos' || x.h.deQuien === f)
+        .map(
+          (x) =>
+            `<div class="it" style="cursor:default"><b>Hucha: ${esc(x.h.nombre)}</b><em>−${esc(eur(x.c))}</em><small>Automático · ${esc(x.h.deQuien)} · se aparta para pagarlo en ${esc(mShort(estadoHucha(x.h, S.mes).prox))}</small></div>`,
+        )
+        .join('');
+  const sec = (t, a, k, emptyTxt) =>
+    buscando && !a.length
+      ? ''
+      : `<h3 class="sec">${t} · ${esc(eur(sum(a) + (k === 'gas' && !buscando ? sum(r.H.filter((x) => f === 'Todos' || x.h.deQuien === f).map((x) => x.c)) : 0)))}</h3>${k === 'gas' ? rentRow + hucRows : ''}<div class="list">${a.map((x) => itemRow(k, x)).join('') || `<p class="empty">${emptyTxt}</p>`}</div>`;
+  return `${buscando ? `<p class="hint">${n ? `${n} resultado${n === 1 ? '' : 's'} en todos los meses` : 'No hay nada que coincida con la búsqueda, en ningún mes.'}</p>` : ''}
+  ${sec('Gastos', G, 'gas', 'Sin gastos apuntados.')}${sec('Ingresos', I, 'ing', 'Sin ingresos apuntados.')}${sec('Ahorros', A, 'aho', 'Sin ahorros apuntados.')}`;
+}
+
+function renderAho() {
+  const all = S.aho,
+    recent = [...all].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).slice(0, 40);
+  const rows = [
+    ['Colchón (los dos)', sum(all.filter((x) => isCol(x.tipo))), 'var(--aho)'],
+    ['Metas (los dos)', sum(all.filter((x) => x.tipo === 'Metas')), 'var(--met)'],
+    ...P.flatMap((p) => [
+      [`Ahorro personal de ${p}`, sum(all.filter((x) => x.tipo === 'Personal' && x.quien === p)), 'var(--ahp)'],
+      [`Inversión de ${p}`, sum(all.filter((x) => x.tipo === 'Inversión' && x.quien === p)), 'var(--inv)'],
+    ]),
+  ];
+  const mx = Math.max(1, ...rows.map((r) => r[1]));
+  const o = objetivos();
+  const goal = (
+    title,
+    v,
+    ob,
+    ok,
+    pc,
+    attrs,
+    emptyTxt,
+  ) => `<button class="card goal ${ok ? 'done' : ''} ${attrs.includes('data-t') ? 'col' : ''}" ${attrs}><div class="head"><h2>${title}</h2>${ok ? '<span class="chip okchip">✓ Conseguida</span>' : ob > 0 ? `<span class="chip">${esc(String(Math.round(pc)))}%</span>` : ''}</div>
+    ${ob > 0 ? `<div class="prog"><i style="width:${pc}%;${ok ? 'background:var(--green)' : ''}"></i></div><div class="rs">${esc(eur(v))} de ${esc(eur(ob))}${ok ? ' · ¡objetivo cumplido!' : ' · faltan ' + esc(eur(r2(ob - v)))}</div>` : `<div class="rs">${emptyTxt}</div>`}</button>`;
+  const objetivosHTML = `<h3 class="sec" style="margin-top:0">Objetivos</h3><div class="grid">
+    ${goal('Colchón', o.colTotal, o.colObj, o.colOk, o.colPc, 'data-t="aju"', 'Llevas ' + esc(eur(o.colTotal)) + '. Ponle un objetivo total en Ajustes.')}
+    ${o.metas.map((m) => goal(esc(m.nombre), m.v, m.o, m.ok, m.pc, `data-k="met" data-id="${esc(m.id)}"`, 'Sin objetivo')).join('')}
+    <button class="card goal add" data-new="met"><div class="head"><h2>+ Nueva meta</h2></div><div class="rs">Casa, viaje, coche… con el dinero que queréis juntar.</div></button>
+  </div>${o.sinMeta ? `<p class="rs">Hay ${esc(eur(o.sinMeta))} en Metas sin asignar a ninguna meta. Toca esos ahorros en la lista de abajo para elegir a cuál van.</p>` : ''}`;
+  return `${objetivosHTML}<div class="grid" style="margin-top:16px"><section class="card"><h2>Acumulado</h2><div class="inc" style="margin:4px 0 6px">Ahorros totales<b>${esc(eur(sum(all)))}</b></div><p class="rs">Todo lo apartado desde el principio${(() => {
+    const hs = r2(S.huc.reduce((t, h) => t + Math.max(0, estadoHucha(h, today.slice(0, 7)).saldo), 0));
+    return hs ? ` · además, ${esc(eur(hs))} reservados en huchas` : '';
+  })()}. ${P.map((p) => esc(p) + ' ' + esc(eur(sum(all.filter((x) => x.quien === p))))).join(' · ')}.</p><div class="cat">${rows.map(([n, v, c]) => `<div class="r" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) max-content"><span>${esc(n)}</span><b style="width:${(v / mx) * 100}%;background:${c}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div></section>
+  <section class="card"><h2>Colchón y metas aportado</h2><div class="kv">${P.map((p) => `<div><span>${p}</span><em>${esc(eur(sum(all.filter((x) => isConj(x.tipo) && x.quien === p))))}</em></div>`).join('')}</div></section></div>
+  <h3 class="sec">Últimos ahorros</h3><div class="list">${recent.map((x) => itemRow('aho', x)).join('') || '<p class="empty">Todavía no habéis apuntado ningún ahorro. Usa el botón Ahorro de abajo.</p>'}</div>`;
+}
+
+function renderDeu() {
+  const cur = today.slice(0, 7),
+    R = S.gas.filter((x) => x.recurrente);
+  const plazos = R.filter((x) => x.hasta).sort((a, b) => String(a.hasta).localeCompare(String(b.hasta))),
+    sinfin = R.filter((x) => !x.hasta);
+  const pers = plazos.filter((x) => x.deQuien !== 'Común'),
+    conj = plazos.filter((x) => x.deQuien === 'Común');
+  const card = (x) => {
+    const ini = String(x.fecha).slice(0, 7),
+      n = cadaN(x),
+      tot = Math.floor(mdiff(ini, x.hasta) / n) + 1,
+      pag = Math.max(0, Math.min(tot, mdiff(ini, cur) < 0 ? 0 : Math.floor(mdiff(ini, cur) / n) + 1)),
+      done = pag >= tot,
+      pend = r2((tot - pag) * num(x.importe));
+    return `<button class="card it" style="display:block;border:1px solid var(--line)" data-k="gas" data-id="${esc(x.id)}"><div class="head"><div class="who"><i class="dot" style="background:${COL[x.deQuien] || 'var(--soft)'}"></i><h2>${esc(x.concepto)}</h2></div><span class="chip">${done ? 'Terminado' : esc(x.deQuien)}</span></div>
+    <div class="prog"><i style="width:${Math.min(100, (pag / tot) * 100)}%"></i></div><div class="rs">${pag} de ${tot} cuotas de ${esc(eur(x.importe))} · termina en ${esc(mShort(x.hasta))}${done ? '' : ' · quedan ' + esc(eur(pend))}</div><div style="margin-top:8px">${tag(x.categoria)}</div></button>`;
+  };
+  const sh = calc(S.mes).sh;
+  const tot = (a, p) =>
+    a
+      .filter((x) => active(x, S.mes))
+      .reduce((t, x) => t + (x.deQuien === p ? num(x.importe) : x.deQuien === 'Común' ? num(x.importe) * sh[p] : 0), 0);
+  const hcard = (h) => {
+    const e = estadoHucha(h, S.mes);
+    return `<button class="card goal ${e.listo ? 'done' : ''}" data-k="huc" data-id="${esc(h.id)}"><div class="head"><div class="who"><i class="dot" style="background:${COL[h.deQuien] || 'var(--fijo)'}"></i><h2>${esc(h.nombre)}</h2></div>${e.listo ? '<span class="chip okchip">✓ Lista</span>' : `<span class="chip">${esc(h.deQuien)}</span>`}</div>
+    <div class="prog"><i style="width:${e.pc}%;background:var(--fijo)"></i></div><div class="rs">Llevas ${esc(eur(e.saldo))} de ${esc(eur(e.imp))} · aparta ${esc(eur(e.cuota))} al mes</div><div class="rs">${cadaTxt(h)[0].toUpperCase() + cadaTxt(h).slice(1)} · próximo pago: ${esc(mShort(e.prox))}</div></button>`;
+  };
+  const huchasHTML = `<h3 class="sec" style="margin-top:0">Huchas para pagos grandes</h3><p class="rs" style="margin-top:-4px">Seguro del coche, mantenimiento, IBI… La cuota se aparta sola cada mes y sale de vuestro libre. Cuando llegue el recibo, apúntalo como gasto y marca «Se paga de la hucha».</p>
+  <div class="grid">${S.huc.map(hcard).join('')}<button class="card goal add" data-new="huc"><div class="head"><h2>+ Nueva hucha</h2></div><div class="rs">Un pago que llega cada cierto tiempo y queréis ir apartando poco a poco.</div></button></div>`;
+  return `${huchasHTML}<h3 class="sec">Gastos que se repiten</h3><p class="rs" style="margin-top:0">Gastos que se apuntan solos cada mes. Toca uno para cambiarlo o ponerle fecha de fin.</p>
+  <div class="kv" style="margin:0 0 8px">${P.map((p) => `<div><span>Recurrentes de ${p} en ${esc(mShort(S.mes))}</span><em>${esc(eur(tot(R, p)))}</em></div>`).join('')}</div>
+  <h3 class="sec">Deudas personales</h3>${pers.length ? `<div class="grid">${pers.map(card).join('')}</div>` : '<p class="empty">Ninguna. Para el préstamo de la moto: + Recurrente, De quién: tu nombre, y pon hasta qué mes.</p>'}
+  <h3 class="sec">Deudas conjuntas</h3>${conj.length ? `<div class="grid">${conj.map(card).join('')}</div>` : '<p class="empty">Ninguna. Para algo que pagáis entre los dos a plazos: + Recurrente, De quién: Común.</p>'}
+  <h3 class="sec">Sin fecha de fin</h3><div class="list">${sinfin.map((x) => itemRow('gas', x)).join('') || '<p class="empty">Ninguno. Para Spotify, Claude, Twitch o el gimnasio: + Recurrente y marca Todos los meses.</p>'}</div>`;
+}
+
+const pctMsg = () => {
+  const t = r2(['pf', 'pcol', 'pmet', 'pli'].reduce((a, k) => a + num(S.cfg[k]), 0));
+  return t === 100 ? 'Suman 100%.' : `Ahora suman ${String(t).replace('.', ',')}%: ajústalos para que sumen 100%.`;
+};
+function repMsg() {
+  const r = calc(S.mes);
+  if (S.cfg.reparto === 'mitad') return 'Cada uno paga el 50% de lo común, cobre lo que cobre.';
+  if (r.sh.modo !== 'nomina')
+    return 'Cada uno pone en proporción a lo que cobra. Este mes falta apuntar alguna nómina, así que de momento va a medias.';
+  return `Cada uno pone en proporción a lo que cobra. Este mes: ${P.map((p) => esc(p) + ' ' + pct(r.sh[p])).join(' · ')}.`;
+}
+function renderAju() {
+  const c = S.cfg;
+  return `<div class="grid"><section class="card"><h2>Alquiler</h2><p class="rs">Se suma solo cada mes a los fijos de cada uno, según el reparto de gastos comunes.</p>
+  <label class="field"><span>Importe al mes (€)</span><input class="in" id="c-alquiler" inputmode="decimal" value="${esc(inp(c.alquiler))}"></label>
+  <label class="field"><span>Se cuenta desde</span><input class="in" id="c-desde" type="month" value="${esc(c.desde)}"></label></section>
+  <section class="card"><h2>Gastos comunes</h2><p class="rs">Cómo os repartís el alquiler, los gastos comunes y las deudas conjuntas.</p>
+  ${seg('reparto', ['Según la nómina', 'A medias'], c.reparto === 'mitad' ? 'A medias' : 'Según la nómina')}
+  <p class="rs" id="c-rep">${repMsg()}</p></section>
+  <section class="card"><h2>Reparto de la nómina</h2><p class="rs">Porcentaje de la nómina de cada uno para cada apartado. Tienen que sumar 100%.</p><div class="two">
+  <label class="field"><span>Fijos (cuenta común) %</span><input class="in" id="c-pf" inputmode="decimal" value="${esc(inp(c.pf))}"></label>
+  <label class="field"><span>Colchón %</span><input class="in" id="c-pcol" inputmode="decimal" value="${esc(inp(c.pcol))}"></label>
+  <label class="field"><span>Metas %</span><input class="in" id="c-pmet" inputmode="decimal" value="${esc(inp(c.pmet))}"></label>
+  <label class="field"><span>Libre %</span><input class="in" id="c-pli" inputmode="decimal" value="${esc(inp(c.pli))}"></label></div>
+  <p class="rs">El ahorro personal y la inversión salen del libre de cada uno.</p>
+  <label class="field"><span>Objetivo total del colchón (€)</span><input class="in" id="c-colchonObj" inputmode="decimal" value="${esc(inp(c.colchonObj || ''))}" placeholder="Por ejemplo, 3 meses de gastos"></label>
+  <p class="rs" id="c-sum">${pctMsg()}</p><p class="err" id="c-msg"></p></section>
+  <section class="card"><h2>Tu cuenta</h2><p class="rs">Has entrado como <b>${esc(S.email || '')}</b>.</p><p class="rs">Los dos veis los mismos datos al momento. Cada uno entra con su email y su contraseña.</p><div class="acts"><button class="btn" id="logout">Cerrar sesión</button></div></section></div>`;
+}
+
+function render() {
+  const r = calc(S.mes);
+  renderHead(r);
+  const m = $('#main');
+  if (m.contains(document.activeElement) && document.activeElement.matches('input')) return;
+  m.innerHTML =
+    S.tab === 'resumen'
+      ? renderResumen(r)
+      : S.tab === 'mov'
+        ? renderMov(r)
+        : S.tab === 'aho'
+          ? renderAho()
+          : S.tab === 'deu'
+            ? renderDeu()
+            : renderAju();
+  $('#fab').innerHTML =
+    S.tab === 'aju'
+      ? ''
+      : S.tab === 'deu'
+        ? '<button class="btn pri" data-new="rec">+ Recurrente</button>'
+        : '<button class="btn" data-new="ing">+ Ingreso</button><button class="btn" data-new="aho">+ Ahorro</button><button class="btn pri" data-new="gas">+ Gasto</button>';
+}

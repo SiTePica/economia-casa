@@ -135,14 +135,14 @@ const viewsList = () => [
 function proximosHTML() {
   const l = proximosPagos(S.mes),
     hoyD = S.mes === today.slice(0, 7) ? parseInt(today.slice(8, 10), 10) : 0,
-    pasado = (o) => hoyD > 0 && o.dia > 0 && o.dia < hoyD;
+    pasado = (o) => hoyD > 0 && o.dia > 0 && o.dia <= hoyD;
   if (!l.length) return '';
   const pend = l.filter((o) => !pasado(o)),
     pendTot = r2(pend.reduce((t, o) => t + o.importe, 0)),
     comun = r2(l.filter((o) => o.quien === 'Común').reduce((t, o) => t + o.importe, 0)),
     fila = (o) =>
       `<div class="pg ${pasado(o) ? 'pasado' : ''}"><b class="dia">${o.dia ? o.dia : '·'}</b><span>${esc(o.nombre)}<small> ${esc(o.quien)}</small></span><em>${esc(eur(o.importe))}</em></div>`;
-  return `<section class="card ${mh('Los dos')}"><div class="head"><h2>Pagos del mes</h2></div><div class="plist">${l.map(fila).join('')}</div><p class="rs">${hoyD ? 'Por pagar desde hoy: ' + esc(eur(pendTot)) + '. ' : ''}Lo de la cuenta común este mes suma ${esc(eur(comun))}.</p></section>`;
+  return `<section class="card ${mh('Los dos')}"><div class="head"><h2>Pagos del mes</h2></div><div class="plist">${l.map(fila).join('')}</div><p class="rs">${hoyD ? 'Por pagar: ' + esc(eur(pendTot)) + '. ' : ''}Los pagos programados de la cuenta común suman ${esc(eur(comun))}.</p></section>`;
 }
 // Card with the last six months: what came in, what went out and what was saved (colchón + metas).
 function evolucionHTML() {

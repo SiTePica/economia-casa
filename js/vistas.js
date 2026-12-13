@@ -176,6 +176,28 @@ function renderResumen(r) {
     cats[g.categoria || 'Otros'] = (cats[g.categoria || 'Otros'] || 0) + num(g.importe);
   }
   if (r.rent) cats['Casa'] = (cats['Casa'] || 0) + r.rent;
+  // Previous month by category, to compare: in the current month only up to the same day, so it is fair.
+  const prev = (() => {
+    const m0 = shift(S.mes, -1);
+    let hoy0;
+    if (S.mes === today.slice(0, 7)) {
+      const [y, mo] = m0.split('-').map(Number);
+      hoy0 = `${m0}-${pad(Math.min(parseInt(today.slice(8, 10), 10), new Date(y, mo, 0).getDate()))}`;
+    }
+    const r0 = Calculos.calc(S, P, m0, hoy0);
+    if (!(r0.entra > 0 || r0.sale > 0)) return null;
+    const c0 = {};
+    for (const g of r0.G) c0[g.categoria || 'Otros'] = (c0[g.categoria || 'Otros'] || 0) + num(g.importe);
+    if (r0.rent) c0['Casa'] = (c0['Casa'] || 0) + r0.rent;
+    return c0;
+  })();
+  const flecha = (k, v) => {
+    if (!prev) return '';
+    const d = r2(v - (prev[k] || 0));
+    if (!(k in prev)) return '<small class="dv up">nuevo</small>';
+    if (Math.abs(d) < 0.5) return '<small class="dv">igual</small>';
+    return `<small class="dv ${d > 0 ? 'up' : 'down'}">${d > 0 ? '↑' : '↓'} ${esc(eur(Math.abs(d)))}</small>`;
+  };
   const ce = Object.entries(cats).sort((a, b) => b[1] - a[1]),
     mx = ce[0]?.[1] || 1;
   const pick = S.view
@@ -227,7 +249,7 @@ function renderResumen(r) {
     return comida + `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas.</p></div>${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
   })()}
   </section>
-  <div class="col2"><section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
+  <div class="col2"><section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap;text-align:right">${esc(eur(v))}${flecha(k, v)}</em></div>`).join('')}</div>${prev ? `<p class="rs">Las flechas comparan con el mes anterior${S.mes === today.slice(0, 7) ? ' hasta el mismo día' : ''}.</p>` : ''}` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
   ${proximosHTML()}${evolucionHTML()}</div></div></div>`;
 }
 

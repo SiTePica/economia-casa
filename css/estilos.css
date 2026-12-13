@@ -1171,3 +1171,15 @@ main {
   color: var(--ink);
   font-weight: 700;
 }
+.dv {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.dv.up {
+  color: var(--coral);
+}
+.dv.down {
+  color: var(--green);
+}

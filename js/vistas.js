@@ -494,6 +494,7 @@ function renderAju() {
   <p class="rs">Se suma a lo que tenéis que meter en la cuenta común. Sustituye a los gastos de Supermercado que apuntéis: no se cuentan dos veces.</p>
   ${seg('reparto', ['Según la nómina', 'A medias'], c.reparto === 'mitad' ? 'A medias' : 'Según la nómina')}
   <p class="rs" id="c-rep">${repMsg()}</p></section>
+  <section class="card"><h2>Tutorial</h2><p class="rs">Una guía corta de cómo funciona la app.</p><button class="btn" id="ver-tutorial">Ver el tutorial</button></section>
   <section class="card"><h2>Ahorro de cada mes</h2><p class="rs">La cuenta común se lleva lo que cuestan alquiler, fijos y comida. Del resto de la nómina de ese mes, esto va al ahorro, primero el colchón; lo demás es vuestro libre. Si un mes se cobra menos, el ahorro se recorta antes que el libre.</p><div class="two">
   <label class="field"><span>Colchón % de la nómina</span><input class="in" id="c-pcol" inputmode="decimal" value="${esc(inp(c.pcol))}"></label>
   <label class="field"><span>Metas % de la nómina</span><input class="in" id="c-pmet" inputmode="decimal" value="${esc(inp(c.pmet))}"></label></div>

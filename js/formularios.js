@@ -345,6 +345,10 @@ document.addEventListener('change', (e) => {
   }
 });
 
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#ver-tutorial') && window.Tutorial) Tutorial.abrir(false);
+});
+
 document.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = S.form;

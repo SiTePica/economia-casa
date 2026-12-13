@@ -1187,3 +1187,31 @@ main {
 .aviso{margin:0 0 14px;padding:11px 14px;border-radius:14px;background:#fbe3e0;color:#8a2f25;font-size:.92rem;line-height:1.45}
 .aviso b{display:block;margin-bottom:2px}
 .month b .rango{display:block;font:500 12px Inter,sans-serif;opacity:.8;margin-top:1px}
+
+.tut-shade {
+  z-index: 30;
+}
+.tut .tut-n {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted, #6b7280);
+}
+.tut p {
+  line-height: 1.5;
+}
+.tut-dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin: 16px 0 4px;
+}
+.tut-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d8d2c6;
+}
+.tut-dots span.on {
+  background: var(--band, #0e4a6b);
+}

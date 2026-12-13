@@ -69,6 +69,7 @@ async function loadAll() {
   }
   S.cfgReady = true;
   render();
+  if (window.Tutorial) Tutorial.alCargar(!!cf);
 }
 const authErr = (m) =>
   /invalid login/i.test(m)

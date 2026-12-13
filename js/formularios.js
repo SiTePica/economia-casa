@@ -107,6 +107,7 @@ function renderForm() {
     )
     .join('')}</div></div>
   <div class="field"><span>De quién es</span>${seg('deQuien', [...P, 'Común'], d.deQuien)}</div>
+  ${f.id ? `<label class="field"><span>Apartado en ${esc(mShort(S.mes))} (€)</span><input class="in" name="aporte" id="f-aporte" inputmode="decimal" value="${esc(inp(estadoHucha(d, S.mes).aporte))}"><small class="rs">Lo que has apartado de verdad este mes. Si pones menos, lo que falte se reparte en los meses que quedan hasta el pago (te tocará más); si pones más, te tocará menos. Si este mes no puedes, pon 0.</small></label>` : ''}
   <p class="rs">${cu ? `Habrá que apartar unos ${esc(eur(cu))} al mes hasta el próximo pago.` : 'La web calcula cuánto apartar cada mes hasta el próximo pago.'} Sale del libre: si es común, de los dos según el reparto; si es de uno, del suyo.</p>`;
   }
   if (k === 'pag')
@@ -370,6 +371,20 @@ document.addEventListener('submit', async (e) => {
     if (data.vence <= data.inicio) {
       err.textContent = 'El próximo pago tiene que ser a partir del mes que viene.';
       return;
+    }
+    if (prev) {
+      // What was really put aside this month: only stored when it differs from what the hucha asks for.
+      const ap = { ...(prev.aportes || {}) };
+      const txt = String(fd.aporte ?? '').trim();
+      if (txt !== '' && !esNumero(txt)) {
+        err.textContent = 'Pon un importe válido en lo apartado.';
+        return;
+      }
+      const tmp = { ...prev, ...data, aportes: Object.fromEntries(Object.entries(ap).filter(([k]) => k !== S.mes)) };
+      const pedido = r2(Calculos.cuotaHucha(tmp, S.mes));
+      if (txt === '' || r2(num(txt)) === pedido) delete ap[S.mes];
+      else ap[S.mes] = r2(num(txt));
+      if (Object.keys(ap).length) data.aportes = ap;
     }
   } else if (k === 'met') {
     data = { nombre: (fd.nombre || '').trim(), objetivo: r2(num(fd.objetivo)) };

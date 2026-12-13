@@ -108,21 +108,44 @@
   }
 
   // Huchas: big payments (insurance, maintenance…) put aside a little every month.
-  function cuotaHucha(h, m) {
+  // What a hucha asks for month `m` (cuota) and what is really put aside (aporte). With nothing registered both are
+  // the same steady amount: importe / months of the cycle. If some month was registered with another amount
+  // (h.aportes['YYYY-MM']), what is still missing is spread over the months that remain until the payment, so a
+  // month with less means more in the following ones. Past months without a registration count as put aside as planned.
+  function planHucha(h, m) {
     const ini = h.inicio,
       v = h.vence,
       n = Math.max(1, num(h.cada) || 12),
       imp = num(h.importe);
-    if (!ini || !v || m < ini) return 0;
-    return m < v ? imp / Math.max(1, mdiff(ini, v)) : imp / n;
+    if (!ini || !v || m < ini) return { cuota: 0, aporte: 0 };
+    let cs = ini,
+      len = Math.max(1, mdiff(ini, v));
+    if (m >= v) {
+      cs = shift(v, Math.floor(mdiff(v, m) / n) * n);
+      len = n;
+    }
+    const ap = h.aportes || {};
+    if (!Object.keys(ap).length) return { cuota: imp / len, aporte: imp / len };
+    let saved = 0,
+      mm = cs;
+    for (let i = 0; i < len; i++) {
+      const c = Math.max(0, (imp - saved) / (len - i));
+      const real = ap[mm] != null && ap[mm] !== '' ? num(ap[mm]) : null;
+      if (mm === m) return { cuota: c, aporte: real != null ? real : c, registrado: real != null };
+      saved += real != null ? real : c;
+      mm = shift(mm, 1);
+    }
+    return { cuota: 0, aporte: 0 };
   }
+  const cuotaHucha = (h, m) => planHucha(h, m).cuota;
+  const aporteHucha = (h, m) => planHucha(h, m).aporte;
   function estadoHucha(estado, h, m) {
     const n = Math.max(1, num(h.cada) || 12);
     let ap = 0,
       mm = h.inicio;
     if (h.inicio)
       for (let i = 0; i < 600 && mm <= m; i++) {
-        ap += cuotaHucha(h, mm);
+        ap += aporteHucha(h, mm);
         mm = shift(mm, 1);
       }
     const pagado = sum(estado.gas.filter((x) => x.hucha === h.id && String(x.fecha).slice(0, 7) <= m));
@@ -134,6 +157,8 @@
       saldo,
       prox,
       cuota: r2(cuotaHucha(h, m < h.inicio ? h.inicio : m)),
+      aporte: r2(aporteHucha(h, m < h.inicio ? h.inicio : m)),
+      registrado: !!planHucha(h, m < h.inicio ? h.inicio : m).registrado,
       imp,
       pc: imp > 0 ? Math.max(0, Math.min(100, (saldo / imp) * 100)) : 0,
       listo: imp > 0 && saldo >= imp - 0.005,
@@ -219,7 +244,7 @@
     r_porVencer = sum(estado.gas.filter((x) => active(x, m) && !x.hucha && !venc(x)));
     const I = estado.ing.filter((x) => inM(x, m));
     const A = estado.aho.filter((x) => inM(x, m));
-    const H = estado.huc.map((h) => ({ h, c: cuotaHucha(h, m) })).filter((x) => x.c > 0);
+    const H = estado.huc.map((h) => ({ h, c: aporteHucha(h, m) })).filter((x) => x.c > 0);
     const extra = sum(I.filter((x) => x.persona === 'Extra'));
     const sh = shares(I, c, P);
     const r = { rent, G, I, A, H, p: {}, sh, porVencer: r2(r_porVencer) };
@@ -387,6 +412,7 @@
     shares,
     objetivos,
     cuotaHucha,
+    aporteHucha,
     estadoHucha,
     duplicado,
     proximosPagos,

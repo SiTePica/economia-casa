@@ -202,12 +202,33 @@ test('huchas: monthly quota until the first payment, then importe/cada', () => {
   assert.equal(C.cuotaHucha(seguro, '2026-07'), 50);
 });
 
+test('huchas: a month with less put aside raises the following ones; more lowers them', () => {
+  // 600 over Jan-Jun (100 a month). In February only 50 is put aside: 550 is left for 4 months.
+  const h = { ...seguro, aportes: { '2026-02': 50 } };
+  near(C.cuotaHucha(h, '2026-01'), 100);
+  near(C.cuotaHucha(h, '2026-02'), 100); // what it asked for
+  near(C.aporteHucha(h, '2026-02'), 50); // what was put aside
+  near(C.cuotaHucha(h, '2026-03'), 112.5); // (600 - 100 - 50) / 4
+  near(C.cuotaHucha(h, '2026-06'), 112.5);
+  near(C.estadoHucha(estado({ huc: [h] }), h, '2026-02').saldo, 150);
+  // 0 in February and March: the rest piles up on the last months
+  const z = { ...seguro, aportes: { '2026-02': 0, '2026-03': 0 } };
+  near(C.cuotaHucha(z, '2026-04'), 166.67);
+  // more than asked lowers the next ones
+  near(C.cuotaHucha({ ...seguro, aportes: { '2026-01': 200 } }, '2026-02'), 80);
+  // the libre counts what was really put aside
+  const e = estado({ huc: [{ ...h, deQuien: 'Ana' }], ing: [{ persona: 'Ana', tipo: 'Nómina', importe: 1000, fecha: '2026-02-01' }] });
+  near(C.calc(e, P, '2026-02').p.Ana.hucP, 50);
+});
+
 test('huchas: balance, next payment and paying from the hucha', () => {
   const s = estado({ huc: [seguro] });
   assert.deepEqual(C.estadoHucha(s, seguro, '2026-03'), {
     saldo: 300,
     prox: '2026-07',
     cuota: 100,
+    aporte: 100,
+    registrado: false,
     imp: 600,
     pc: 50,
     listo: false,

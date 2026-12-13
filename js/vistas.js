@@ -424,7 +424,7 @@ function renderDeu() {
   const hcard = (h) => {
     const e = estadoHucha(h, S.mes);
     return `<button class="card goal ${e.listo ? 'done' : ''}" data-k="huc" data-id="${esc(h.id)}"><div class="head"><div class="who"><i class="dot" style="background:${COL[h.deQuien] || 'var(--fijo)'}"></i><h2>${esc(h.nombre)}</h2></div>${e.listo ? '<span class="chip okchip">✓ Lista</span>' : `<span class="chip">${esc(h.deQuien)}</span>`}</div>
-    <div class="prog"><i style="width:${e.pc}%;background:var(--fijo)"></i></div><div class="rs">Llevas ${esc(eur(e.saldo))} de ${esc(eur(e.imp))} · aparta ${esc(eur(e.cuota))} al mes</div><div class="rs">${cadaTxt(h)[0].toUpperCase() + cadaTxt(h).slice(1)} · próximo pago: ${esc(mShort(e.prox))}</div></button>`;
+    <div class="prog"><i style="width:${e.pc}%;background:var(--fijo)"></i></div><div class="rs">Llevas ${esc(eur(e.saldo))} de ${esc(eur(e.imp))} · ${e.registrado ? 'este mes tocaba ' + esc(eur(e.cuota)) + ' y has apartado ' + esc(eur(e.aporte)) : 'aparta ' + esc(eur(e.cuota)) + ' al mes'}</div><div class="rs">${cadaTxt(h)[0].toUpperCase() + cadaTxt(h).slice(1)} · próximo pago: ${esc(mShort(e.prox))}</div></button>`;
   };
   const huchasHTML = `<h3 class="sec" style="margin-top:0">Huchas para pagos grandes</h3><p class="rs" style="margin-top:-4px">Seguro del coche, mantenimiento, IBI… La cuota se aparta sola cada mes y sale de vuestro libre. Cuando llegue el recibo, apúntalo como gasto y marca «Se paga de la hucha».</p>
   <div class="grid">${S.huc.map(hcard).join('')}<button class="card goal add" data-new="huc"><div class="head"><h2>+ Nueva hucha</h2></div><div class="rs">Un pago que llega cada cierto tiempo y queréis ir apartando poco a poco.</div></button></div>`;

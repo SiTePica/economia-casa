@@ -11,25 +11,43 @@
   // Parses "1.234,56", "12,5 €", "1.000" or numbers; anything invalid is 0.
   const num = (v) => {
     if (typeof v === 'number') return isFinite(v) ? v : 0;
-    let t = String(v ?? '').trim().replace(/\s|€/g, '');
+    let t = String(v ?? '')
+      .trim()
+      .replace(/\s|€/g, '');
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
     const x = parseFloat(t);
     return isFinite(x) ? x : 0;
   };
+  // True only for a written non-negative number ("40", "12,5", "1.234,56", "3 €"); num() would turn text into 0.
+  const esNumero = (v) => {
+    const t = String(v ?? '')
+      .trim()
+      .replace(/\s|€/g, '');
+    return /^\d+([.,]\d+)?$/.test(t) || /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t);
+  };
   const r2 = (n) => Math.round(n * 100) / 100;
   const sum = (a) => a.reduce((t, x) => t + num(x.importe), 0);
+  // Monthly quotas of the huchas active in a month ({h, c} items from calc().H).
+  const sumCuotas = (H) => H.reduce((t, x) => t + x.c, 0);
 
   // Months are "YYYY-MM" strings, so they also compare correctly as text.
   const shift = (m, d) => {
     let [y, mo] = m.split('-').map(Number);
     mo += d;
-    while (mo < 1) { mo += 12; y--; }
-    while (mo > 12) { mo -= 12; y++; }
+    while (mo < 1) {
+      mo += 12;
+      y--;
+    }
+    while (mo > 12) {
+      mo -= 12;
+      y++;
+    }
     return `${y}-${pad(mo)}`;
   };
   const mdiff = (a, b) => {
-    const [ya, ma] = a.split('-').map(Number), [yb, mb] = b.split('-').map(Number);
+    const [ya, ma] = a.split('-').map(Number),
+      [yb, mb] = b.split('-').map(Number);
     return (yb - ya) * 12 + (mb - ma);
   };
   const inM = (x, m) => String(x.fecha || '').slice(0, 7) === m;
@@ -42,7 +60,8 @@
     return d !== '' && d <= m && (!x.hasta || m <= x.hasta) && mdiff(d, m) % cadaN(x) === 0;
   };
   const proximo = (x, from) => {
-    const d = String(x.fecha || '').slice(0, 7), n = cadaN(x);
+    const d = String(x.fecha || '').slice(0, 7),
+      n = cadaN(x);
     if (!d) return '';
     const m = d < from ? shift(d, Math.ceil(mdiff(d, from) / n) * n) : d;
     if (x.hasta && m > x.hasta) return '';
@@ -58,15 +77,18 @@
     const half = { [P[0]]: 0.5, [P[1]]: 0.5 };
     half.modo = c.reparto === 'mitad' ? 'mitad' : 'falta';
     if (c.reparto === 'mitad') return half;
-    const n = P.map((p) => sum(I.filter((x) => x.persona === p && x.tipo === 'Nómina'))), t = n[0] + n[1];
+    const n = P.map((p) => sum(I.filter((x) => x.persona === p && x.tipo === 'Nómina'))),
+      t = n[0] + n[1];
     if (!(n[0] > 0 && n[1] > 0)) return half;
     return { [P[0]]: n[0] / t, [P[1]]: n[1] / t, modo: 'nomina' };
   }
 
   // Goals: total colchón and named metas.
   function objetivos(estado) {
-    const colTotal = sum(estado.aho.filter((x) => isCol(x.tipo))), colObj = num(estado.cfg.colchonObj);
-    const metAho = estado.aho.filter((x) => x.tipo === 'Metas'), solo = estado.met.length === 1;
+    const colTotal = sum(estado.aho.filter((x) => isCol(x.tipo))),
+      colObj = num(estado.cfg.colchonObj);
+    const metAho = estado.aho.filter((x) => x.tipo === 'Metas'),
+      solo = estado.met.length === 1;
     const metas = [...estado.met]
       .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)))
       .map((m) => {
@@ -87,18 +109,27 @@
 
   // Huchas: big payments (insurance, maintenance…) put aside a little every month.
   function cuotaHucha(h, m) {
-    const ini = h.inicio, v = h.vence, n = Math.max(1, num(h.cada) || 12), imp = num(h.importe);
+    const ini = h.inicio,
+      v = h.vence,
+      n = Math.max(1, num(h.cada) || 12),
+      imp = num(h.importe);
     if (!ini || !v || m < ini) return 0;
     return m < v ? imp / Math.max(1, mdiff(ini, v)) : imp / n;
   }
   function estadoHucha(estado, h, m) {
     const n = Math.max(1, num(h.cada) || 12);
-    let ap = 0, mm = h.inicio;
-    if (h.inicio) for (let i = 0; i < 600 && mm <= m; i++) { ap += cuotaHucha(h, mm); mm = shift(mm, 1); }
+    let ap = 0,
+      mm = h.inicio;
+    if (h.inicio)
+      for (let i = 0; i < 600 && mm <= m; i++) {
+        ap += cuotaHucha(h, mm);
+        mm = shift(mm, 1);
+      }
     const pagado = sum(estado.gas.filter((x) => x.hucha === h.id && String(x.fecha).slice(0, 7) <= m));
     let prox = h.vence || '';
     while (prox && prox < m) prox = shift(prox, n);
-    const saldo = r2(ap - pagado), imp = num(h.importe);
+    const saldo = r2(ap - pagado),
+      imp = num(h.importe);
     return {
       saldo,
       prox,
@@ -111,7 +142,8 @@
 
   // The month `m` for both people: where each salary goes and the household totals.
   function calc(estado, P, m) {
-    const c = estado.cfg, rent = m >= c.desde ? num(c.alquiler) : 0;
+    const c = estado.cfg,
+      rent = m >= c.desde ? num(c.alquiler) : 0;
     const G = estado.gas.filter((x) => active(x, m) && !x.hucha);
     const I = estado.ing.filter((x) => inM(x, m));
     const A = estado.aho.filter((x) => inM(x, m));
@@ -127,36 +159,110 @@
       const ing = nom + otros;
       const hucC = H.filter((x) => x.h.deQuien === 'Común').reduce((t, x) => t + x.c * sh[p], 0);
       const hucP = H.filter((x) => x.h.deQuien === p).reduce((t, x) => t + x.c, 0);
-      const alq = rent * sh[p], fijo = alq + by('Fijo'), pers = by('Personal'), ocio = by('Ocio');
+      const alq = rent * sh[p],
+        fijo = alq + by('Fijo'),
+        pers = by('Personal'),
+        ocio = by('Ocio');
       const mine = (pred) => sum(A.filter((x) => x.quien === p && pred(x.tipo)));
-      const ahCol = mine(isCol), ahMet = mine((t) => t === 'Metas'), ahI = mine((t) => t === 'Inversión'), ahP = mine((t) => t === 'Personal');
+      const ahCol = mine(isCol),
+        ahMet = mine((t) => t === 'Metas'),
+        ahI = mine((t) => t === 'Inversión'),
+        ahP = mine((t) => t === 'Personal');
       const deuP = G.filter((x) => x.categoria === 'Deudas' && x.deQuien === p).reduce((t, x) => t + num(x.importe), 0);
-      const deuC = G.filter((x) => x.categoria === 'Deudas' && x.deQuien === 'Común').reduce((t, x) => t + num(x.importe) * sh[p], 0);
+      const deuC = G.filter((x) => x.categoria === 'Deudas' && x.deQuien === 'Común').reduce(
+        (t, x) => t + num(x.importe) * sh[p],
+        0,
+      );
       const libre = pers + ocio + ahP + ahI + deuP + hucP + hucC;
-      const sobraRaw = ing - fijo - deuP - deuC - pers - ocio - ahCol - ahMet - ahP - ahI - hucP - hucC, sobra = r2(sobraRaw);
-      let est = 'Bien', bad = false;
+      const sobraRaw = ing - fijo - deuP - deuC - pers - ocio - ahCol - ahMet - ahP - ahI - hucP - hucC,
+        sobra = r2(sobraRaw);
+      let est = 'Bien',
+        bad = false;
       if (!nom) est = 'Falta la nómina';
-      else if (r2(fijo) > r2((nom * c.pf) / 100)) { est = 'Fijos por encima del ' + c.pf + '%'; bad = true; }
-      else if (r2(libre) > r2((nom * num(c.pli)) / 100 + otros)) { est = 'Libre por encima del ' + c.pli + '%'; bad = true; }
-      else if (r2(ahCol) < r2((nom * num(c.pcol)) / 100)) { est = 'Falta para el colchón'; bad = true; }
-      else if (r2(ahMet) < r2((nom * num(c.pmet)) / 100)) { est = 'Falta para metas'; bad = true; }
-      r.p[p] = { ing, nom, otros, alq, hucC, hucP, fijo, pers, ocio, ahCol, ahMet, ahP, ahI, libre, sobra, sobraRaw, est, bad, deuP, deuC };
+      else if (r2(fijo) > r2((nom * c.pf) / 100)) {
+        est = 'Fijos por encima del ' + c.pf + '%';
+        bad = true;
+      } else if (r2(libre) > r2((nom * num(c.pli)) / 100 + otros)) {
+        est = 'Libre por encima del ' + c.pli + '%';
+        bad = true;
+      } else if (r2(ahCol) < r2((nom * num(c.pcol)) / 100)) {
+        est = 'Falta para el colchón';
+        bad = true;
+      } else if (r2(ahMet) < r2((nom * num(c.pmet)) / 100)) {
+        est = 'Falta para metas';
+        bad = true;
+      }
+      r.p[p] = {
+        ing,
+        nom,
+        otros,
+        alq,
+        hucC,
+        hucP,
+        fijo,
+        pers,
+        ocio,
+        ahCol,
+        ahMet,
+        ahP,
+        ahI,
+        libre,
+        sobra,
+        sobraRaw,
+        est,
+        bad,
+        deuP,
+        deuC,
+      };
     }
     // Who advanced money for common costs (kept for older data with pagadoPor set to a person).
-    const adL = G.filter((x) => x.deQuien === 'Común' && x.pagadoPor === P[0]).reduce((s, x) => s + num(x.importe) * sh[P[1]], 0);
-    const adE = G.filter((x) => x.deQuien === 'Común' && x.pagadoPor === P[1]).reduce((s, x) => s + num(x.importe) * sh[P[0]], 0);
+    const adL = G.filter((x) => x.deQuien === 'Común' && x.pagadoPor === P[0]).reduce(
+      (s, x) => s + num(x.importe) * sh[P[1]],
+      0,
+    );
+    const adE = G.filter((x) => x.deQuien === 'Común' && x.pagadoPor === P[1]).reduce(
+      (s, x) => s + num(x.importe) * sh[P[0]],
+      0,
+    );
     r.diff = r2(adL - adE);
-    r.deuComun = G.filter((x) => x.categoria === 'Deudas' && x.deQuien === 'Común').reduce((t, x) => t + num(x.importe), 0);
+    r.deuComun = G.filter((x) => x.categoria === 'Deudas' && x.deQuien === 'Común').reduce(
+      (t, x) => t + num(x.importe),
+      0,
+    );
     r.entra = sum(I);
-    r.sale = sum(G) + rent + sum(H.map((x) => x.c));
+    r.sale = sum(G) + rent + sumCuotas(H);
     r.ahorro = sum(A);
     r.colchon = sum(A.filter((x) => isCol(x.tipo)));
     r.metas = sum(A.filter((x) => x.tipo === 'Metas'));
     const yr = m.slice(0, 4);
     r.anyo = yr;
-    r.anual = sum(estado.aho.filter((x) => isConj(x.tipo) && String(x.fecha).slice(0, 4) === yr && String(x.fecha).slice(0, 7) <= m));
+    r.anual = sum(
+      estado.aho.filter(
+        (x) => isConj(x.tipo) && String(x.fecha).slice(0, 4) === yr && String(x.fecha).slice(0, 7) <= m,
+      ),
+    );
     return r;
   }
 
-  return { pad, num, r2, sum, shift, mdiff, inM, cadaN, active, proximo, isCol, isConj, shares, objetivos, cuotaHucha, estadoHucha, calc };
+  return {
+    pad,
+    num,
+    esNumero,
+    r2,
+    sum,
+    sumCuotas,
+    shift,
+    mdiff,
+    inM,
+    cadaN,
+    active,
+    proximo,
+    isCol,
+    isConj,
+    shares,
+    objetivos,
+    cuotaHucha,
+    estadoHucha,
+    calc,
+  };
 });

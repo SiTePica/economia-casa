@@ -41,7 +41,10 @@ function makeDb() {
 }
 async function loadAll() {
   if (!S.db) return;
-  const { data, error } = await sb.from('docs').select('col,id,data');
+  // Page by page: a plain select stops at Supabase's 1000-row limit. Ordered by the primary key so pages don't overlap.
+  const { data, error } = await Paginas.leerPorPaginas((desde, hasta) =>
+    sb.from('docs').select('col,id,data').order('col').order('id').range(desde, hasta),
+  );
   if (error) {
     conn.hidden = false;
     conn.textContent = 'No se han podido cargar los datos. Revisa la conexión.';

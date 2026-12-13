@@ -232,7 +232,7 @@ function movList(r) {
   const sec = (t, a, k, emptyTxt) =>
     buscando && !a.length
       ? ''
-      : `<h3 class="sec">${t} · ${esc(eur(sum(a) + (k === 'gas' && !buscando ? sum(r.H.filter((x) => f === 'Todos' || x.h.deQuien === f).map((x) => x.c)) : 0)))}</h3>${k === 'gas' ? rentRow + hucRows : ''}<div class="list">${a.map((x) => itemRow(k, x)).join('') || `<p class="empty">${emptyTxt}</p>`}</div>`;
+      : `<h3 class="sec">${t} · ${esc(eur(sum(a) + (k === 'gas' && !buscando ? sumCuotas(r.H.filter((x) => f === 'Todos' || x.h.deQuien === f)) : 0)))}</h3>${k === 'gas' ? rentRow + hucRows : ''}<div class="list">${a.map((x) => itemRow(k, x)).join('') || `<p class="empty">${emptyTxt}</p>`}</div>`;
   return `${buscando ? `<p class="hint">${n ? `${n} resultado${n === 1 ? '' : 's'} en todos los meses` : 'No hay nada que coincida con la búsqueda, en ningún mes.'}</p>` : ''}
   ${sec('Gastos', G, 'gas', 'Sin gastos apuntados.')}${sec('Ingresos', I, 'ing', 'Sin ingresos apuntados.')}${sec('Ahorros', A, 'aho', 'Sin ahorros apuntados.')}`;
 }

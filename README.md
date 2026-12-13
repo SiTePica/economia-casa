@@ -12,6 +12,7 @@ La web es estática (sin instalar nada ni compilar): `index.html` más las carpe
 | `js/estado.js` | Estado de la app, nombres, categorías y formato de importes y fechas. |
 | `js/vistas.js` | Las pantallas: Resumen, Movimientos, Ahorros, Recurrentes y Ajustes. |
 | `js/formularios.js` | Guardar y borrar, formularios y botones. |
+| `js/paginas.js` | Lee los datos de 1000 en 1000 filas, porque Supabase no devuelve más de 1000 por consulta. Con tests. |
 | `js/supabase.js` | Conexión con Supabase, carga de datos, tiempo real y login. |
 
 Los scripts se cargan en ese orden desde `index.html` y comparten las mismas variables, así que el orden importa.
@@ -24,7 +25,7 @@ Con [Node.js](https://nodejs.org) 20 o más nuevo, sin instalar nada más:
 npm test
 ```
 
-Prueban `js/calculos.js`. Si cambias cómo se calcula algo, añade o ajusta su test en `tests/calculos.test.js`.
+Prueban `js/calculos.js` y `js/paginas.js`. Si cambias cómo se calcula algo, añade o ajusta su test en `tests/calculos.test.js`.
 
 ## Cómo funciona la seguridad
 

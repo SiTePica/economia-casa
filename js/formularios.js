@@ -286,7 +286,8 @@ document.addEventListener('change', (e) => {
   const m = e.target.id && e.target.id.match(/^c-(\w+)$/);
   if (m) {
     const v = m[1] === 'desde' ? e.target.value : num(e.target.value);
-    if (m[1] !== 'desde' && !(v >= 0)) {
+    // Empty still means 0 (e.g. no colchón goal); any other text must be a real number.
+    if (m[1] !== 'desde' && e.target.value.trim() !== '' && !esNumero(e.target.value)) {
       $('#c-msg').textContent = 'Pon un número válido.';
       return;
     }

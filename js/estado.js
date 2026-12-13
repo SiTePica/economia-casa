@@ -2,7 +2,7 @@
 // Classic script: shares the page's global scope with the other js/ files (see index.html for load order).
 
 // Money logic lives in js/calculos.js (pure and tested); these wrappers pass it the app state.
-const { pad, num, r2, sum, shift, mdiff, inM, cadaN, active, proximo, isCol, isConj } = Calculos;
+const { pad, num, esNumero, r2, sum, sumCuotas, shift, mdiff, inM, cadaN, active, proximo, isCol, isConj } = Calculos;
 const calc = (m) => Calculos.calc(S, P, m);
 const objetivos = () => Calculos.objetivos(S);
 const estadoHucha = (h, m) => Calculos.estadoHucha(S, h, m);

@@ -214,7 +214,7 @@
     const c = estado.cfg,
       out = [],
       rent = m >= c.desde ? num(c.alquiler) : 0;
-    if (rent) out.push({ dia: 1, nombre: 'Alquiler', importe: rent, quien: 'Común' });
+    if (rent) out.push({ dia: Math.min(31, Math.max(1, parseInt(c.diaAlquiler, 10) || 1)), nombre: 'Alquiler', importe: rent, quien: 'Común' });
     for (const x of estado.gas) {
       if (!x.recurrente || x.hucha || !active(x, m)) continue;
       out.push({

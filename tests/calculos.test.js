@@ -406,6 +406,9 @@ test('recurring payments can have their own charge day; it decides when they cou
   assert.equal(C.diaCobro({ ...g, dia: '5' }), 5);
   assert.equal(C.diaCobro({ ...g, recurrente: false, dia: 5 }), 13, 'a one-off expense keeps the day of its date');
   assert.equal(C.proximosPagos(e({ ...g, dia: 5 }), '2026-12')[0].dia, 5);
+  const conAlq = estado({ cfg: { ...cfgBase, desde: '2026-01', diaAlquiler: 3 } });
+  assert.equal(C.proximosPagos(conAlq, '2026-12')[0].dia, 3);
+  assert.equal(C.proximosPagos(estado(), '2026-12')[0].dia, 1, 'without a day it is the 1st');
   // today is the 8th: charged on the 5th it already counts; on the 13th it does not yet
   near(C.calc(e({ ...g, dia: 5 }), P, '2026-12', '2026-12-08').porVencer, 0);
   near(C.calc(e(g), P, '2026-12', '2026-12-08').porVencer, 75);

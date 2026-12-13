@@ -463,6 +463,7 @@ function renderAju() {
   const c = S.cfg;
   return `<div class="grid"><section class="card"><h2>Alquiler</h2><p class="rs">Se suma solo cada mes a los fijos de cada uno, según el reparto de gastos comunes.</p>
   <label class="field"><span>Importe al mes (€)</span><input class="in" id="c-alquiler" inputmode="decimal" value="${esc(inp(c.alquiler))}"></label>
+  <label class="field"><span>Día del mes en que se paga</span><input class="in" id="c-diaAlquiler" inputmode="numeric" value="${esc(inp(c.diaAlquiler || 1))}"></label>
   <label class="field"><span>Se cuenta desde</span><input class="in" id="c-desde" type="month" value="${esc(c.desde)}"></label></section>
   <section class="card"><h2>Gastos comunes</h2><p class="rs">Cómo os repartís el alquiler, los gastos comunes y las deudas conjuntas.</p>
   <label class="field"><span>Comida al mes entre los dos (€, estimado)</span><input class="in" id="c-comida" inputmode="decimal" value="${esc(inp(c.comida || ''))}" placeholder="Por ejemplo, 350"></label>

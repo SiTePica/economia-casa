@@ -269,24 +269,37 @@
         .reduce((t, x) => t + aporte(x) * sh[p], 0);
       const aComida = comidaEst * sh[p];
       const meter = r2(alq + aFijos + aDeu + aComida);
-      // Libre is what is left after the common account, colchón and metas: if the common account needs more
-      // than its share (pf %), the extra comes out of the libre.
-      const libPres = r2((nom * num(c.pli)) / 100 + otros - Math.max(0, meter - (nom * num(c.pf)) / 100));
+      // What the person has really put into the common account this month, if they noted it (S.pag['YYYY-MM_Name'].comun);
+      // otherwise the estimate (meter) is used. If the common account takes more than its share (pf %), the extra
+      // is not "libre" money: it comes out of the savings first (metas, then colchón) and only then out of the libre.
+      const reg = estado.pag && estado.pag[m + '_' + p],
+        metido = reg && Number.isFinite(num(reg.comun)) && reg.comun !== '' && reg.comun != null ? r2(num(reg.comun)) : null,
+        base = metido != null ? metido : meter,
+        cap = r2((nom * num(c.pf)) / 100),
+        exceso = Math.max(0, r2(base - cap)),
+        colPlan = r2((nom * num(c.pcol)) / 100),
+        metPlan = r2((nom * num(c.pmet)) / 100),
+        recMet = Math.min(exceso, metPlan),
+        recCol = Math.min(Math.max(0, exceso - metPlan), colPlan),
+        recLib = Math.max(0, r2(exceso - metPlan - colPlan)),
+        metObj = r2(metPlan - recMet),
+        colObj = r2(colPlan - recCol),
+        libPres = r2((nom * num(c.pli)) / 100 + otros - recLib);
       const sobraRaw = ing - fijo - deuP - deuC - pers - ocio - ahCol - ahMet - ahP - ahI - hucP - hucC,
         sobra = r2(sobraRaw);
       let est = 'Bien',
         bad = false;
       if (!nom) est = 'Falta la nómina';
-      else if (meter > r2((nom * c.pf) / 100)) {
+      else if (base > cap) {
         est = 'Fijos por encima del ' + c.pf + '%';
         bad = true;
       } else if (r2(libre) > libPres) {
         est = 'Libre por encima del ' + c.pli + '%';
         bad = true;
-      } else if (r2(ahCol) < r2((nom * num(c.pcol)) / 100)) {
+      } else if (r2(ahCol) < colObj) {
         est = 'Falta para el colchón';
         bad = true;
-      } else if (r2(ahMet) < r2((nom * num(c.pmet)) / 100)) {
+      } else if (r2(ahMet) < metObj) {
         est = 'Falta para metas';
         bad = true;
       }
@@ -299,6 +312,15 @@
         hucP,
         fijo,
         meter,
+        metido,
+        base,
+        cap,
+        exceso,
+        recMet,
+        recCol,
+        recLib,
+        colObj,
+        metObj,
         libPres,
         aFijos: r2(aFijos),
         aDeu: r2(aDeu),

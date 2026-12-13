@@ -295,15 +295,50 @@ test('calc: what each one puts in the common account (rent + common fixed + debt
   near(r0.p.Pablo.meter, 250 + 10 + 10 + 50);
 });
 
-test('calc: when the common account needs more than its share, the libre shrinks by the difference', () => {
+test('calc: when the common account needs more than its share, metas go first, then colchón, then libre', () => {
   const nom = (persona, importe) => ({ persona, tipo: 'Nómina', importe, fecha: '2026-03-01' });
   const e = estado({ cfg: { ...cfgBase, comida: 350 }, ing: [nom('Ana', 1000), nom('Pablo', 1000)] });
-  const r = C.calc(e, P, '2026-03');
-  const a = r.p.Ana;
+  const a = C.calc(e, P, '2026-03').p.Ana;
   near(a.meter, 675); // 500 rent + 175 food
-  near(a.libPres, 300 - (675 - 500)); // 30 % of the nómina minus what the common account takes over its 50 %
+  near(a.exceso, 175); // 675 - 50 % of 1000
+  near(a.metObj, 0); // metas (100) give way first
+  near(a.colObj, 25); // then 75 of the colchón
+  near(a.libPres, 300); // libre untouched
   // transfer (común + colchón + metas) + libre = the whole income
-  near(a.meter + 100 + 100 + a.libPres, a.ing);
+  near(a.meter + a.colObj + a.metObj + a.libPres, a.ing);
+  // bigger excess: it also eats into the libre
+  const b = C.calc(estado({ cfg: { ...cfgBase, comida: 600 }, ing: [nom('Ana', 1000), nom('Pablo', 1000)] }), P, '2026-03').p.Ana;
+  near(b.meter, 800); // 500 + 300
+  near(b.metObj, 0);
+  near(b.colObj, 0);
+  near(b.libPres, 300 - 100); // 300 over the cap: 100 metas + 100 colchón + 100 libre
+  near(b.meter + b.colObj + b.metObj + b.libPres, b.ing);
+});
+
+test('calc: a registered contribution replaces the estimate; without one nothing changes', () => {
+  const nom = (persona, importe) => ({ persona, tipo: 'Nómina', importe, fecha: '2026-03-01' });
+  const base = { cfg: { ...cfgBase, comida: 350 }, ing: [nom('Ana', 1000), nom('Pablo', 1000)] };
+  const sin = C.calc(estado(base), P, '2026-03').p.Ana;
+  assert.equal(sin.metido, null);
+  near(sin.base, 675);
+  // she really put 550 (50 over the cap): only 50 comes out of the metas
+  const con = C.calc(estado({ ...base, pag: { '2026-03_Ana': { comun: 550 } } }), P, '2026-03').p.Ana;
+  near(con.metido, 550);
+  near(con.base, 550);
+  near(con.exceso, 50);
+  near(con.metObj, 50);
+  near(con.colObj, 100);
+  near(con.libPres, 300);
+  // her partner has no record: still the estimate
+  near(C.calc(estado({ ...base, pag: { '2026-03_Ana': { comun: 550 } } }), P, '2026-03').p.Pablo.base, 675);
+  // another month is not affected
+  assert.equal(C.calc(estado({ ...base, pag: { '2026-03_Ana': { comun: 550 } } }), P, '2026-04').p.Ana.metido, null);
+  // under the cap: nothing is taken from savings
+  const poco = C.calc(estado({ ...base, pag: { '2026-03_Ana': { comun: 400 } } }), P, '2026-03').p.Ana;
+  near(poco.exceso, 0);
+  near(poco.metObj, 100);
+  near(poco.colObj, 100);
+  assert.notEqual(poco.est.slice(0, 5), 'Fijos'); // not flagged as over the share
 });
 
 test('duplicado: same name and amount in the same month is flagged; other month, name or amount is not', () => {

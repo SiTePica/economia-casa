@@ -45,10 +45,15 @@ const ritmo = (queda) => {
 function heroPersona(x, pl) {
   const c = S.cfg;
   if (!x.nom) return '';
-  const meter = r2(x.meter + pl(c.pcol) + pl(c.pmet)),
+  const meter = r2(x.base + x.colObj + x.metObj),
     lib = x.libPres,
     queda = r2(lib - x.libre);
-  return `<div class="hero2"><div><small>Tienes que meter este mes</small><b>${esc(eur(meter))}</b><span class="rs">común + colchón + metas</span></div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">${esc(ritmo(queda))}</span></div></div>`;
+  const falta = r2(Math.max(0, x.colObj - x.ahCol) + Math.max(0, x.metObj - x.ahMet));
+  const izq =
+    x.metido != null
+      ? `<small>Te falta por meter</small><b class="${falta > 0.004 ? '' : 'okc'}">${esc(eur(falta))}</b><span class="rs">${falta > 0.004 ? 'colchón y metas · ' : ''}ya has metido ${esc(eur(x.metido))} en la común</span>`
+      : `<small>Tienes que meter este mes</small><b>${esc(eur(meter))}</b><span class="rs">común + colchón + metas</span>`;
+  return `<div class="hero2"><div>${izq}</div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">${esc(ritmo(queda))}</span></div></div>`;
 }
 function personCard(p, x) {
   const c = S.cfg,
@@ -66,17 +71,17 @@ function personCard(p, x) {
   ]
     .map(([k, l]) => `<button data-side="${k}" aria-pressed="${(S.side || 'comun') === k}">${l}</button>`)
     .join('')}</div>
-  ${S.side === 'personal' ? panelPersonal(x, pl) : panelComun(x, pl)}
+  ${S.side === 'personal' ? panelPersonal(x, pl) : panelComun(x, pl, p)}
   </section>`;
 }
 
 // Recuadro grande con anillo de progreso
-function tile(color, title, real, plan, kind, extra = '') {
+function tile(color, title, real, plan, kind, extra = '', vacio = 'Sin nómina apuntada este mes') {
   const p = plan > 0 ? Math.round((real / plan) * 100) : 0,
     over = kind === 'gasto' && r2(real) > r2(plan);
   const left = r2(plan - real);
   const info = !(plan > 0)
-    ? 'Sin nómina apuntada este mes'
+    ? vacio
     : kind === 'gasto'
       ? left >= 0
         ? `de ${esc(eur(plan))} · te quedan ${esc(eur(left))}`
@@ -86,12 +91,12 @@ function tile(color, title, real, plan, kind, extra = '') {
         : `de ${esc(eur(plan))} · objetivo cumplido`;
   return `<div class="tile"><div class="ring" style="--p:${Math.min(100, Math.max(0, p))};--c:${over ? 'var(--coral)' : color}"><span>${p}%</span></div><div class="tx"><div class="tt"><i class="sq" style="background:${color}"></i>${title}</div><b class="${over ? 'over' : ''}">${esc(eur(real))}</b><div class="rs ${over ? 'over' : ''}">${info}</div>${extra}</div></div>`;
 }
-function panelComun(x, pl) {
+function panelComun(x, pl, p) {
   const c = S.cfg,
     gastado = r2(x.fijo + x.deuC),
-    pc = x.meter > 0 ? Math.round((gastado / x.meter) * 100) : 0,
-    col = pl(c.pcol),
-    met = pl(c.pmet),
+    pc = x.base > 0 ? Math.round((gastado / x.base) * 100) : 0,
+    col = x.colObj,
+    met = x.metObj,
     parts = [
       ['Alquiler', x.alq],
       ['Fijos', x.aFijos],
@@ -101,13 +106,14 @@ function panelComun(x, pl) {
     fila = (color, nombre, plan, hecho) =>
       `<div><span><i class="sq" style="background:${color}"></i>${nombre}</span><em>${hecho != null && plan > 0 && hecho >= plan - 0.005 ? '<span class="okc">✓</span> ' : ''}${esc(eur(plan))}</em></div>`;
   return `<div class="tiles">
-  <div class="tile"><div class="ring" style="--p:${Math.min(100, Math.max(0, pc))};--c:var(--fijo)"><span>${pc}%</span></div><div class="tx"><div class="tt"><i class="sq" style="background:var(--fijo)"></i>Cuenta común</div><b>${esc(eur(x.meter))}</b><div class="rs">Es lo que tienes que meter este mes. Ya se ha gastado ${esc(eur(gastado))}.</div><div class="rs">${parts.map(([n, v]) => esc(n) + ' ' + esc(eur(v))).join(' · ')}</div></div></div>
-  ${tile('var(--aho)', 'Colchón', x.ahCol, col, 'ahorro')}
-  ${tile('var(--met)', 'Metas', x.ahMet, met, 'ahorro')}
+  <div class="tile"><div class="ring" style="--p:${Math.min(100, Math.max(0, pc))};--c:var(--fijo)"><span>${pc}%</span></div><div class="tx"><div class="tt"><i class="sq" style="background:var(--fijo)"></i>Cuenta común</div><b>${esc(eur(x.base))}</b><div class="rs">${x.metido != null ? 'Es lo que has metido. La estimación era ' + esc(eur(x.meter)) + '.' : 'Es lo que tienes que meter este mes.'} Ya se ha gastado ${esc(eur(gastado))}.</div><div class="rs">${parts.map(([n, v]) => esc(n) + ' ' + esc(eur(v))).join(' · ')}</div></div></div>
+  ${tile('var(--aho)', 'Colchón', x.ahCol, col, 'ahorro', '', x.nom ? 'La común se lleva esta parte este mes' : undefined)}
+  ${tile('var(--met)', 'Metas', x.ahMet, met, 'ahorro', '', x.nom ? 'La común se lleva esta parte este mes' : undefined)}
   </div>
   <h3 class="sub">Para meter este mes</h3>
-  <div class="kv" style="margin-top:6px">${fila('var(--fijo)', 'Cuenta común', x.meter)}${fila('var(--aho)', 'Colchón', col, x.ahCol)}${fila('var(--met)', 'Metas', met, x.ahMet)}<div style="font-weight:700"><span>Total</span><em>${esc(eur(r2(x.meter + col + met)))}</em></div></div>
-  ${x.meter > pl(c.pf) + 0.004 ? `<p class="rs over">Es más del ${esc(String(c.pf))} % de tu nómina (${esc(eur(pl(c.pf)))}): te pasas ${esc(eur(r2(x.meter - pl(c.pf))))}.</p>` : ''}`;
+  <div class="kv" style="margin-top:6px">${x.metido != null ? `<div><span><i class="sq" style="background:var(--fijo)"></i>Cuenta común</span><em><span class="okc">✓</span> ${esc(eur(x.metido))} metido</em></div>` : fila('var(--fijo)', 'Cuenta común', x.meter)}${fila('var(--aho)', 'Colchón', col, x.ahCol)}${fila('var(--met)', 'Metas', met, x.ahMet)}<div style="font-weight:700"><span>Total</span><em>${esc(eur(r2(x.base + col + met)))}</em></div></div>
+  <button class="btn ${x.metido != null ? '' : 'pri'}" data-apo="${esc(p)}" style="margin-top:10px">${x.metido != null ? 'Cambiar lo que he metido' : 'Ya he metido en la común'}</button>
+  ${x.exceso > 0.004 ? `<p class="rs over">La común pide ${esc(eur(x.base))}, ${esc(eur(x.exceso))} más que el ${esc(String(c.pf))} % de tu nómina (${esc(eur(x.cap))}). Ese extra sale primero de las metas${x.recMet > 0.004 ? ' (−' + esc(eur(x.recMet)) + ')' : ''}, luego del colchón${x.recCol > 0.004 ? ' (−' + esc(eur(x.recCol)) + ')' : ''} y al final de tu libre${x.recLib > 0.004 ? ' (−' + esc(eur(x.recLib)) + ')' : ''}.</p>` : ''}`;
 }
 function panelPersonal(x, pl) {
   const c = S.cfg,
@@ -221,12 +227,13 @@ function renderResumen(r) {
   <div><span>Reparto de comunes</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + pct(r.sh[p]) + '</span>').join('')}</em></div>
   ${r.sh.modo === 'falta' ? '<p class="rs" style="margin:-4px 0 6px">A medias hasta que estén las dos nóminas del mes.</p>' : ''}
   <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent ? (r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.rent * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.rent / 2)) + ' cada uno</span>') : ''}</em></div>
-  <div><span>A la cuenta común (lo que toca meter)</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + esc(eur(r.p[p].meter)) + '</span>').join('')}</em></div>
+  <div><span>A la cuenta común (lo que toca meter)</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + esc(eur(r.p[p].base)) + (r.p[p].metido != null ? ' ✓' : '') + '</span>').join('')}</em></div>
   ${r.comida ? `<div><span>Comida estimada al mes</span><em><span class="ln">${esc(eur(r.comida))}</span></em></div>` : ''}
   ${r.deuComun ? `<div><span>Deudas conjuntas al mes</span><em><span class="ln">${esc(eur(r.deuComun))}</span>${r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.deuComun * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.deuComun / 2)) + ' cada uno</span>'}</em></div>` : ''}
   </div>
   ${(() => {
-    const meta = P.reduce((t, p) => t + r2((r.p[p].nom * (num(S.cfg.pcol) + num(S.cfg.pmet))) / 100), 0);
+    const meta = P.reduce((t, p) => t + r.p[p].colObj + r.p[p].metObj, 0),
+      plan = P.reduce((t, p) => t + r2((r.p[p].nom * (num(S.cfg.pcol) + num(S.cfg.pmet))) / 100), 0);
     const hecho = r2(r.colchon + r.metas);
     const pc = meta > 0 ? Math.min(100, (hecho / meta) * 100) : 0;
     const o = objetivos();
@@ -246,7 +253,7 @@ function renderResumen(r) {
         d = diasRestantes();
       return `<h3 class="sub">Comida este mes</h3><div class="og"><div class="t"><span>Supermercado</span><em class="${over ? 'over' : ''}">${esc(eur(gast))} de ${esc(eur(r.comida))}</em></div><div class="prog"><i style="width:${Math.min(100, (gast / r.comida) * 100)}%;${over ? 'background:var(--coral)' : ''}"></i></div><p class="rs ${over ? 'over' : ''}">${over ? 'Os habéis pasado ' + esc(eur(-left)) : 'Os quedan ' + esc(eur(left))}${d && !over ? ' · unos ' + esc(eur(r2(left / d))) + ' al día' : ''}.</p></div>`;
     })();
-    return comida + `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas.</p></div>${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
+    return comida + `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas${plan - meta > 0.005 ? ', menos ' + esc(eur(r2(plan - meta))) + ' que se quedan en la común' : ''}.</p></div>${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
   })()}
   </section>
   <div class="col2"><section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap;text-align:right">${esc(eur(v))}${flecha(k, v)}</em></div>`).join('')}</div>${prev ? `<p class="rs">Las flechas comparan con el mes anterior${S.mes === today.slice(0, 7) ? ' hasta el mismo día' : ''}.</p>` : ''}` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>

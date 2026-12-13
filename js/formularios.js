@@ -1,8 +1,14 @@
 // Saving, forms and every click/change/submit handler of the app.
 // Classic script: shares the page's global scope with the other js/ files (see index.html for load order).
-const COLS = { gas: 'gastos', ing: 'ingresos', aho: 'ahorros', deu: 'deudas', met: 'metas', huc: 'huchas' };
+const COLS = { gas: 'gastos', ing: 'ingresos', aho: 'ahorros', deu: 'deudas', met: 'metas', huc: 'huchas', pag: 'pagos' };
 const KEY = { gas: 'gas', ing: 'ing', aho: 'aho', deu: 'deu', met: 'met', huc: 'huc' };
 async function save(kind, id, data) {
+  if (kind === 'pag') {
+    if (S.db) await S.db.collection('pagos').doc(id).set(data);
+    S.pag[id] = data;
+    render();
+    return;
+  }
   if (S.db) {
     const c = S.db.collection(COLS[kind]);
     id ? await c.doc(id).set(data) : await c.add(data);
@@ -16,6 +22,12 @@ async function save(kind, id, data) {
   }
 }
 async function del(kind, id) {
+  if (kind === 'pag') {
+    if (S.db) await S.db.collection('pagos').doc(id).delete();
+    delete S.pag[id];
+    render();
+    return;
+  }
   if (S.db) await S.db.collection(COLS[kind]).doc(id).delete();
   else {
     S[KEY[kind]] = S[KEY[kind]].filter((x) => x.id !== id);
@@ -54,7 +66,7 @@ function renderForm() {
   }
   const d = f.d,
     k = f.kind,
-    title = { gas: 'Gasto', ing: 'Ingreso', aho: 'Ahorro', deu: 'Deuda', met: 'Meta', huc: 'Hucha' }[k];
+    title = { gas: 'Gasto', ing: 'Ingreso', aho: 'Ahorro', deu: 'Deuda', met: 'Meta', huc: 'Hucha', pag: 'Aportación' }[k];
   let body = '';
   if (k === 'gas')
     body = `<div class="field"><span>Categoría</span><div class="tags" role="radiogroup">${CATS.map((c) => `<label><input type="radio" name="categoria" value="${esc(c)}" ${c === d.categoria ? 'checked' : ''}>${tag(c)}</label>`).join('')}</div></div>
@@ -97,6 +109,9 @@ function renderForm() {
   <div class="field"><span>De quién es</span>${seg('deQuien', [...P, 'Común'], d.deQuien)}</div>
   <p class="rs">${cu ? `Habrá que apartar unos ${esc(eur(cu))} al mes hasta el próximo pago.` : 'La web calcula cuánto apartar cada mes hasta el próximo pago.'} Sale del libre: si es común, de los dos según el reparto; si es de uno, del suyo.</p>`;
   }
+  if (k === 'pag')
+    body = `<label class="field"><span>Importe que ${esc(d.persona)} ha metido (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label>
+  <p class="rs">Es lo que se ha pasado de verdad a la cuenta común en ${esc(mShort(S.mes))}. Si la común pide más de la parte de la nómina que le toca, ese extra se resta primero de las metas, luego del colchón y al final del libre.</p>`;
   if (k === 'met')
     body = `<label class="field"><span>Nombre de la meta</span><input class="in" name="nombre" id="f-nombre" value="${esc(d.nombre)}" placeholder="Casa, viaje a Japón, coche…"></label>
   <label class="field"><span>Objetivo (€)</span><input class="in" name="objetivo" id="f-objetivo" inputmode="decimal" value="${esc(inp(d.objetivo))}" placeholder="30.000"></label>
@@ -107,8 +122,8 @@ function renderForm() {
   <div class="two"><label class="field"><span>Cuota al mes (€)</span><input class="in" name="cuota" id="f-cuota" inputmode="decimal" value="${esc(inp(d.cuota))}"></label><label class="field"><span>Cuotas totales</span><input class="in" name="totales" id="f-tot" inputmode="numeric" value="${esc(d.totales)}"></label></div>
   <label class="field"><span>Cuotas ya pagadas</span><input class="in" name="pagadas" id="f-pagadas" inputmode="numeric" value="${esc(d.pagadas)}"></label>`;
   $('#sheet').innerHTML =
-    `<div class="shade" id="shade"><form class="sheet" id="form" novalidate><h3>${f.id ? 'Editar' : k === 'met' || k === 'huc' ? 'Nueva' : 'Nuevo'} ${title.toLowerCase()}</h3>${body}<p class="err" id="f-err"></p>
-  <div class="acts"><button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" id="f-cancel">Cancelar</button>${f.id ? `<button class="btn" type="button" id="f-del" style="margin-left:auto">${S.confirm ? '¿Seguro? Borrar' : 'Borrar'}</button>` : ''}</div></form></div>`;
+    `<div class="shade" id="shade"><form class="sheet" id="form" novalidate><h3>${k === 'pag' ? 'Lo metido en la común' : (f.id ? 'Editar' : k === 'met' || k === 'huc' ? 'Nueva' : 'Nuevo') + ' ' + title.toLowerCase()}</h3>${body}<p class="err" id="f-err"></p>
+  <div class="acts"><button class="btn pri" type="submit">Guardar</button><button class="btn" type="button" id="f-cancel">Cancelar</button>${f.id ? `<button class="btn" type="button" id="f-del" style="margin-left:auto">${S.confirm ? '¿Seguro? ' : ''}${k === 'pag' ? 'Quitar' : 'Borrar'}</button>` : ''}</div></form></div>`;
 }
 
 document.addEventListener('click', async (e) => {
@@ -158,6 +173,15 @@ document.addEventListener('click', async (e) => {
     window.scrollTo({ top: 0 });
     return;
   }
+  if (t.dataset.apo) {
+    const p = t.dataset.apo,
+      key = S.mes + '_' + p,
+      ya = S.pag[key];
+    S.form = { kind: 'pag', id: ya ? key : null, key, d: { persona: p, importe: ya ? ya.comun : calc(S.mes).p[p].meter } };
+    S.confirm = false;
+    renderForm();
+    return;
+  }
   if (t.dataset.new) {
     openForm(t.dataset.new);
     return;
@@ -193,7 +217,7 @@ document.addEventListener('click', async (e) => {
   if (t.id === 'f-del') {
     if (!S.confirm) {
       S.confirm = true;
-      t.textContent = '¿Seguro? Borrar';
+      t.textContent = S.form.kind === 'pag' ? '¿Seguro? Quitar' : '¿Seguro? Borrar';
       return;
     }
     try {
@@ -315,7 +339,13 @@ document.addEventListener('submit', async (e) => {
     k = f.kind,
     err = $('#f-err');
   let data;
-  if (k === 'huc') {
+  if (k === 'pag') {
+    if (!esNumero(String(fd.importe || '')) ) {
+      err.textContent = 'Pon el importe que has metido.';
+      return;
+    }
+    data = { comun: r2(num(fd.importe)) };
+  } else if (k === 'huc') {
     const prev = f.id ? S.huc.find((x) => x.id === f.id) : null;
     data = {
       nombre: (fd.nombre || '').trim(),
@@ -421,7 +451,7 @@ document.addEventListener('submit', async (e) => {
   btn.disabled = true;
   const antes = objetivos();
   try {
-    await save(k, f.id, data);
+    await save(k, k === 'pag' ? f.key : f.id, data);
     if (k !== 'deu' && data.fecha) S.mes = data.fecha.slice(0, 7);
     S.form = null;
     renderForm();

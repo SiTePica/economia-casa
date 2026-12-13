@@ -406,6 +406,18 @@ document.addEventListener('submit', async (e) => {
     }
   }
   const btn = e.target.querySelector('[type=submit]');
+  // Same name and amount already saved this month: ask once before saving it again.
+  if (k === 'gas') {
+    const dup = duplicado(data, f.id);
+    const clave = dup ? `${dup.id}|${data.fecha.slice(0, 7)}` : '';
+    if (dup && f.dupAviso !== clave) {
+      f.dupAviso = clave;
+      const cuando = dup.recurrente ? 'que se repite cada mes' : 'del ' + String(dup.fecha).slice(8, 10) + '/' + String(dup.fecha).slice(5, 7);
+      err.textContent = `Ya hay «${dup.concepto}» de ${eur(num(dup.importe))} ${cuando}. Si es otro pago distinto, pulsa Guardar igualmente.`;
+      btn.textContent = 'Guardar igualmente';
+      return;
+    }
+  }
   btn.disabled = true;
   const antes = objetivos();
   try {

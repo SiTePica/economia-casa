@@ -305,3 +305,17 @@ test('calc: when the common account needs more than its share, the libre shrinks
   // transfer (común + colchón + metas) + libre = the whole income
   near(a.meter + 100 + 100 + a.libPres, a.ing);
 });
+
+test('duplicado: same name and amount in the same month is flagged; other month, name or amount is not', () => {
+  const g = (o) => ({ id: 'a', concepto: 'Mercadona', importe: 134.73, fecha: '2026-12-12', ...o });
+  const lista = [g({})];
+  const nuevo = (o) => ({ concepto: 'mercadona ', importe: '134,73', fecha: '2026-12-20', ...o });
+  assert.equal(C.duplicado(lista, nuevo({}))?.id, 'a'); // spacing, case and decimal comma do not matter
+  assert.equal(C.duplicado(lista, nuevo({ fecha: '2027-01-02' })), null); // other month
+  assert.equal(C.duplicado(lista, nuevo({ importe: 134.74 })), null); // other amount
+  assert.equal(C.duplicado(lista, nuevo({ concepto: 'Lidl' })), null); // other name
+  assert.equal(C.duplicado(lista, nuevo({}), 'a'), null); // editing the same expense is not a duplicate
+  // a recurring expense already covers every month it applies to
+  const rec = [g({ id: 'r', concepto: 'Spotify', importe: 11, recurrente: true, fecha: '2026-10-05' })];
+  assert.equal(C.duplicado(rec, { concepto: 'Spotify', importe: 11, fecha: '2026-12-01' })?.id, 'r');
+});

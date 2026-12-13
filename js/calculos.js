@@ -140,6 +140,29 @@
     };
   }
 
+  // A new expense that looks like one already saved: same name and same amount in the same month.
+  // Returns that expense (or null) so the form can ask before saving it twice. `idEditado` is skipped.
+  const limpio = (t) =>
+    String(t ?? '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  function duplicado(gastos, nuevo, idEditado) {
+    const mes = String(nuevo.fecha || '').slice(0, 7);
+    if (!mes || !limpio(nuevo.concepto)) return null;
+    return (
+      gastos.find(
+        (x) =>
+          x.id !== idEditado &&
+          limpio(x.concepto) === limpio(nuevo.concepto) &&
+          r2(num(x.importe)) === r2(num(nuevo.importe)) &&
+          active(x, mes),
+      ) || null
+    );
+  }
+
   // The month `m` for both people: where each salary goes and the household totals.
   function calc(estado, P, m) {
     const c = estado.cfg,
@@ -292,6 +315,7 @@
     objetivos,
     cuotaHucha,
     estadoHucha,
+    duplicado,
     calc,
   };
 });

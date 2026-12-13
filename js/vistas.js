@@ -48,7 +48,7 @@ function heroPersona(x, pl) {
   const meter = r2(x.base + x.colObj + x.metObj),
     lib = x.libPres,
     queda = r2(lib - x.libre);
-  const falta = r2(Math.max(0, x.colObj - x.ahCol) + Math.max(0, x.metObj - x.ahMet));
+  const falta = r2(Math.max(0, x.colObj + x.metObj - x.ahCol - x.ahMet));
   const izq =
     x.metido != null
       ? `<small>Te falta por meter</small><b class="${falta > 0.004 ? '' : 'okc'}">${esc(eur(falta))}</b><span class="rs">${falta > 0.004 ? 'colchón y metas · ' : ''}ya has metido ${esc(eur(x.metido))} en la común</span>`

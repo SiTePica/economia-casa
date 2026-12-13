@@ -79,7 +79,7 @@ function personCard(p, x) {
   ]
     .map(([k, l]) => `<button data-side="${k}" aria-pressed="${(S.side || 'comun') === k}">${l}</button>`)
     .join('')}</div>
-  ${S.side === 'personal' ? panelPersonal(x, pl) : panelComun(x, pl, p)}
+  ${S.side === 'personal' ? panelPersonal(x, pl, p) : panelComun(x, pl, p)}
   </section>`;
 }
 
@@ -127,9 +127,17 @@ function panelComun(x, pl, p) {
   <button class="btn ${x.metido != null ? '' : 'pri'}" data-apo="${esc(p)}" style="margin-top:10px">${x.metido != null ? 'Cambiar lo que he metido' : 'Ya he metido en la común'}</button>
   ${x.exceso > 0.004 ? `<p class="rs over">La común se lleva ${esc(eur(x.base))} de tu nómina de ${esc(eur(x.nom))}, y para ahorrar quedan ${esc(eur(r2(Math.max(0, x.nom - x.base))))}. Por eso este mes${x.recCol > 0.004 ? ' el colchón baja ' + esc(eur(x.recCol)) : ''}${x.recCol > 0.004 && x.recMet > 0.004 ? ' y' : ''}${x.recMet > 0.004 ? ' las metas bajan ' + esc(eur(x.recMet)) : ''}${x.recLib > 0.004 ? ' y tu libre baja ' + esc(eur(x.recLib)) : ''}.</p>` : ''}`;
 }
-function panelPersonal(x, pl) {
+function panelPersonal(x, pl, quien) {
   const c = S.cfg,
     pg = x.paraGastar,
+    hoyD = S.mes === curMes() ? parseInt(today.slice(8, 10), 10) : 0,
+    hoyPos = hoyD > 0 ? Calculos.posDia(hoyD) : -1,
+    // own payments still to be charged this month (the ones counted in "por pagar"): debts, personal and leisure
+    porCobrar = proximosPagos(S.mes).filter((o) => {
+      if (o.quien !== quien || !o.dia || (hoyPos >= 0 && o.pos <= hoyPos)) return false;
+      const g = S.gas.find((y) => y.recurrente && !y.hucha && (y.concepto || y.categoria) === o.nombre && y.deQuien === quien);
+      return g && (g.categoria === 'Deudas' || g.tipo === 'Personal' || g.tipo === 'Ocio');
+    }),
     fila = (color, nombre, v) =>
       `<div><span><i class="sq" style="background:${color}"></i>${nombre}</span><em>${esc(eur(v))}</em></div>`,
     filas = [
@@ -142,6 +150,7 @@ function panelPersonal(x, pl) {
   return `<div class="tiles">
   <div class="tile"><div class="tx" style="width:100%"><div class="tt"><i class="sq" style="background:var(--ocio)"></i>Para gastar</div><div class="rs">Llevas gastado ${esc(eur(x.gasto))} de ${esc(eur(pg))}${x.gasto > pg ? ' · te has pasado ' + esc(eur(r2(x.gasto - pg))) : ''}.${x.pend > 0.004 ? ' Y aún tienes por pagar ' + esc(eur(x.pend)) + ' de tus pagos programados.' : ''}</div><div class="meter" style="margin-top:8px"><i style="width:${pg > 0 ? Math.min(100, (x.gasto / pg) * 100) : 100}%;background:${x.gasto > pg ? 'var(--coral)' : 'var(--ocio)'}"></i></div></div></div>
   </div>
+  ${porCobrar.length ? `<h3 class="sub">Tus pagos por cobrar</h3><div class="kv" style="margin-top:6px">${porCobrar.map((o) => `<div><span><b class="dia" style="display:inline-grid;width:22px;height:22px;border-radius:7px;background:var(--mist);place-items:center;font-size:12px;margin-right:8px">${o.dia}</b>${esc(o.nombre)}</span><em>${esc(eur(o.importe))}</em></div>`).join('')}</div>` : ''}
   <h3 class="sub">Ya comprometido de tu libre</h3>
   <div class="kv" style="margin-top:6px">${filas.map(([col, n, v]) => fila(col, n, v)).join('') || '<p class="rs">Nada comprometido este mes.</p>'}<div style="font-weight:700"><span>Total comprometido</span><em>${esc(eur(x.compro))}</em></div></div>
   ${x.hucOpc > 0.004 ? `<p class="rs">Huchas pendientes de apartar este mes: ${esc(eur(x.hucOpc))}. Son opcionales: no se descuentan de lo que te queda hasta que las apuntes en la hucha. Lo que no apartes un mes se reparte entre los meses siguientes.</p>` : ''}

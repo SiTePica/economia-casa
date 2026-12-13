@@ -287,8 +287,7 @@ function renderResumen(r) {
   const det = S.detalle ? '' : ' det';
   const btnDet = S.view === 'Los dos' ? `<button class="btn btn-det" data-det="1">${S.detalle ? 'Ocultar detalle' : 'Ver detalle'}</button>` : '';
   return `${pick}${vsel}${aviso}<div class="resumen"><div class="grid">${P.map((p) => personCard(p, r.p[p])).join('')}</div>
-  <div class="grid both">${llegamosHTML(r)}</div>
-  <div class="grid both"><section class="card ${mh('Los dos')}${det}"><div class="head"><h2>Los dos</h2></div><div class="kv">
+  <div class="grid both">${llegamosHTML(r)}<section class="card ${mh('Los dos')}${det}"><div class="head"><h2>Los dos</h2></div><div class="kv">
   <div><span>Reparto de comunes</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + pct(r.sh[p]) + '</span>').join('')}</em></div>
   ${r.sh.modo === 'falta' ? '<p class="rs" style="margin:-4px 0 6px">A medias hasta que estén las dos nóminas del mes.</p>' : ''}
   <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent ? (r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.rent * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.rent / 2)) + ' cada uno</span>') : ''}</em></div>

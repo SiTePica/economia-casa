@@ -310,6 +310,12 @@
         metObj = r2(metPlan - recMet),
         colObj = r2(colPlan - recCol),
         libPres = r2((nom * num(c.pli)) / 100 + otros - recLib);
+      // The libre first pays what is already committed from it (personal debts, personal saving, investment, huchas);
+      // what is left is for spending (personal + ocio).
+      const compro = r2(ahP + ahI + deuP + hucP + hucC),
+        gasto = r2(pers + ocio),
+        paraGastar = r2(libPres - compro),
+        queda = r2(paraGastar - gasto);
       const sobraRaw = ing - fijo - deuP - deuC - pers - ocio - ahCol - ahMet - ahP - ahI - hucP - hucC,
         sobra = r2(sobraRaw);
       let est = 'Bien',
@@ -318,7 +324,7 @@
       else if (base > cap) {
         est = 'Fijos por encima del ' + c.pf + '%';
         bad = true;
-      } else if (r2(libre) > libPres) {
+      } else if (r2(pers + ocio) > r2(libPres - compro)) {
         est = 'Libre por encima del ' + c.pli + '%';
         bad = true;
       } else if (r2(ahCol) < colObj) {
@@ -347,6 +353,10 @@
         colObj,
         metObj,
         libPres,
+        compro,
+        gasto,
+        paraGastar,
+        queda,
         aFijos: r2(aFijos),
         aDeu: r2(aDeu),
         aComida: r2(aComida),

@@ -3,7 +3,7 @@
 function renderHead(r) {
   $('#mlabel').textContent = mLabel(S.mes);
   $('#hoy').hidden = S.mes === today.slice(0, 7);
-  $('#hbig').textContent = eur(P.reduce((s, p) => s + r.p[p].sobraRaw, 0));
+  $('#hbig').textContent = eur(P.reduce((s, p) => s + r.p[p].queda, 0));
   $('#hsub').innerHTML =
     `<span>Entra ${esc(eur(r.entra))}</span><span>Sale ${esc(eur(r.sale))}</span><span>Ahorrado ${esc(eur(r2(r.colchon + r.metas)))}</span>${r.porVencer ? `<span>Por pagar ${esc(eur(r.porVencer))}</span>` : ''}`;
   document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.t === S.tab));
@@ -38,16 +38,15 @@ const diasRestantes = () => {
 // Two big numbers: how much to put in the accounts this month, and how much is left to spend.
 const ritmo = (queda) => {
   const d = diasRestantes();
-  if (!d) return 'de tu libre de este mes';
-  if (queda <= 0) return `ya no queda libre · ${d} ${d === 1 ? 'día' : 'días'} para fin de mes`;
+  if (!d) return 'para gastar este mes';
+  if (queda <= 0) return `ya no queda para gastar · ${d} ${d === 1 ? 'día' : 'días'} para fin de mes`;
   return `unos ${eur(r2(queda / d))} al día hasta fin de mes (${d} ${d === 1 ? 'día' : 'días'})`;
 };
 function heroPersona(x, pl) {
   const c = S.cfg;
   if (!x.nom) return '';
   const meter = r2(x.base + x.colObj + x.metObj),
-    lib = x.libPres,
-    queda = r2(lib - x.libre);
+    queda = x.queda;
   const falta = r2(Math.max(0, x.colObj + x.metObj - x.ahCol - x.ahMet));
   const izq =
     x.metido != null
@@ -107,8 +106,8 @@ function panelComun(x, pl, p) {
       `<div><span><i class="sq" style="background:${color}"></i>${nombre}</span><em>${hecho != null && plan > 0 && hecho >= plan - 0.005 ? '<span class="okc">✓</span> ' : ''}${esc(eur(plan))}</em></div>`;
   return `<div class="tiles">
   <div class="tile"><div class="ring" style="--p:${Math.min(100, Math.max(0, pc))};--c:var(--fijo)"><span>${pc}%</span></div><div class="tx"><div class="tt"><i class="sq" style="background:var(--fijo)"></i>Cuenta común</div><b>${esc(eur(x.base))}</b><div class="rs">${x.metido != null ? 'Es lo que has metido. La estimación era ' + esc(eur(x.meter)) + '.' : 'Es lo que tienes que meter este mes.'} Ya se ha gastado ${esc(eur(gastado))}.</div><div class="rs">${parts.map(([n, v]) => esc(n) + ' ' + esc(eur(v))).join(' · ')}</div></div></div>
-  ${tile('var(--aho)', 'Colchón', x.ahCol, col, 'ahorro', '', x.nom ? 'La común se lleva esta parte este mes' : undefined)}
-  ${tile('var(--met)', 'Metas', x.ahMet, met, 'ahorro', '', x.nom ? 'La común se lleva esta parte este mes' : undefined)}
+  ${tile('var(--aho)', 'Colchón', x.ahCol, col, 'ahorro', '', x.nom ? (num(c.pcol) > 0 ? 'La común se lleva esta parte este mes' : 'Sin objetivo este mes (se cambia en Ajustes)') : undefined)}
+  ${tile('var(--met)', 'Metas', x.ahMet, met, 'ahorro', '', x.nom ? (num(c.pmet) > 0 ? 'La común se lleva esta parte este mes' : 'Sin objetivo este mes (se cambia en Ajustes)') : undefined)}
   </div>
   <h3 class="sub">Para meter este mes</h3>
   <div class="kv" style="margin-top:6px">${x.metido != null ? `<div><span><i class="sq" style="background:var(--fijo)"></i>Cuenta común</span><em><span class="okc">✓</span> ${esc(eur(x.metido))} metido</em></div>` : fila('var(--fijo)', 'Cuenta común', x.meter)}${fila('var(--aho)', 'Colchón', col, x.ahCol)}${fila('var(--met)', 'Metas', met, x.ahMet)}<div style="font-weight:700"><span>Total</span><em>${esc(eur(r2(x.base + col + met)))}</em></div></div>
@@ -117,19 +116,21 @@ function panelComun(x, pl, p) {
 }
 function panelPersonal(x, pl) {
   const c = S.cfg,
-    lib = x.libPres,
-    bar = (color, label, v) =>
-      `<div class="mini"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(v))}</em></div><div class="meter"><i style="width:${lib > 0 ? Math.min(100, (v / lib) * 100) : 0}%;background:${color}"></i></div></div>`;
+    pg = x.paraGastar,
+    fila = (color, nombre, v) =>
+      `<div><span><i class="sq" style="background:${color}"></i>${nombre}</span><em>${esc(eur(v))}</em></div>`,
+    filas = [
+      ['var(--deu)', 'Deudas personales', x.deuP],
+      ['var(--ahp)', 'Ahorro personal', x.ahP],
+      ['var(--inv)', 'Inversión', x.ahI],
+      ['var(--fijo)', 'Huchas (seguro, mantenimiento…)', x.hucP + x.hucC],
+    ].filter(([, , v]) => v > 0.004);
   return `<div class="tiles">
-  <div class="tile"><div class="tx" style="width:100%"><div class="tt"><i class="sq" style="background:var(--ocio)"></i>Libre</div><div class="rs">Llevas gastado ${esc(eur(x.libre))} de ${esc(eur(lib))}${x.libre > lib ? ' · te has pasado ' + esc(eur(r2(x.libre - lib))) : ''}.</div><div class="meter" style="margin-top:8px"><i style="width:${lib > 0 ? Math.min(100, (x.libre / lib) * 100) : 0}%;background:${x.libre > lib ? 'var(--coral)' : 'var(--ocio)'}"></i></div></div></div>
+  <div class="tile"><div class="tx" style="width:100%"><div class="tt"><i class="sq" style="background:var(--ocio)"></i>Para gastar</div><div class="rs">Llevas gastado ${esc(eur(x.gasto))} de ${esc(eur(pg))}${x.gasto > pg ? ' · te has pasado ' + esc(eur(r2(x.gasto - pg))) : ''}.</div><div class="meter" style="margin-top:8px"><i style="width:${pg > 0 ? Math.min(100, (x.gasto / pg) * 100) : 100}%;background:${x.gasto > pg ? 'var(--coral)' : 'var(--ocio)'}"></i></div></div></div>
   </div>
-  <h3 class="sub">En qué se va tu libre</h3>
-  ${bar('var(--ocio)', 'Gastos personales y ocio', x.pers + x.ocio)}
-  ${bar('var(--ahp)', 'Ahorro personal', x.ahP)}
-  ${bar('var(--inv)', 'Inversión', x.ahI)}
-  ${bar('var(--deu)', 'Deudas personales', x.deuP)}
-  ${x.hucP + x.hucC ? bar('var(--fijo)', 'Huchas (seguro, mantenimiento…)', x.hucP + x.hucC) : ''}
-  <p class="rs">Tu libre: el ${esc(String(c.pli))} % de la nómina${x.otros ? ' + ' + esc(eur(x.otros)) + ' de otros ingresos' : ''}. De ahí sale lo personal, el ahorro personal, la inversión, tus deudas y tus huchas.</p>`;
+  <h3 class="sub">Ya comprometido de tu libre</h3>
+  <div class="kv" style="margin-top:6px">${filas.map(([col, n, v]) => fila(col, n, v)).join('') || '<p class="rs">Nada comprometido este mes.</p>'}<div style="font-weight:700"><span>Total comprometido</span><em>${esc(eur(x.compro))}</em></div></div>
+  <p class="rs">Tu libre es el ${esc(String(c.pli))} % de la nómina${x.otros ? ' + ' + esc(eur(x.otros)) + ' de otros ingresos' : ''}${x.recLib > 0.004 ? ', menos ' + esc(eur(x.recLib)) + ' que se queda la común' : ''}: ${esc(eur(x.libPres))}. De ahí salen primero las deudas, el ahorro personal y las huchas, y lo que queda (${esc(eur(pg))}) es para gastar.</p>`;
 }
 
 const viewsList = () => [

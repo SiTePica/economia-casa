@@ -362,6 +362,26 @@ test('calc: a registered contribution replaces the estimate; without one nothing
   assert.notEqual(poco.est.slice(0, 5), 'Fijos'); // not flagged as over the share
 });
 
+test('calc: the libre first pays what is committed (debts, personal saving, huchas); the rest is for spending', () => {
+  const nom = (persona, importe) => ({ persona, tipo: 'Nómina', importe, fecha: '2026-03-01' });
+  const e = estado({
+    ing: [nom('Ana', 1000), nom('Pablo', 1000)],
+    aho: [{ quien: 'Ana', tipo: 'Personal', importe: 40, fecha: '2026-03-05' }],
+    gas: [
+      { id: 'd', concepto: 'Moto', importe: 100, fecha: '2026-03-01', recurrente: true, cada: 1, deQuien: 'Ana', tipo: 'Fijo', categoria: 'Deudas' },
+      { id: 'o', concepto: 'Cena', importe: 60, fecha: '2026-03-10', deQuien: 'Ana', tipo: 'Ocio', categoria: 'Comida' },
+    ],
+  });
+  const a = C.calc(e, P, '2026-03').p.Ana;
+  near(a.libPres, 300);
+  near(a.compro, 140); // debt 100 + personal saving 40
+  near(a.gasto, 60);
+  near(a.paraGastar, 160);
+  near(a.queda, 100);
+  // it is the same number as the old libre minus the budget
+  near(a.queda, a.libPres - a.libre);
+});
+
 test('duplicado: same name and amount in the same month is flagged; other month, name or amount is not', () => {
   const g = (o) => ({ id: 'a', concepto: 'Mercadona', importe: 134.73, fecha: '2026-12-12', ...o });
   const lista = [g({})];

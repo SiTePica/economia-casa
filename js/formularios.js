@@ -43,13 +43,13 @@ function openForm(kind, item) {
     huc: { nombre: '', importe: '', cada: '12', vence: shift(S.mes, 12), deQuien: 'Común' },
     met: { nombre: '', objetivo: '' },
     gas: { deQuien: 'Común', tipo: 'Fijo', categoria: 'Casa', pagadoPor: 'Cuenta conjunta', rep: 'Solo este mes' },
-    ing: { persona: yo(), tipo: 'Nómina' },
+    ing: { persona: yo(), tipo: 'Nómina', rep: 'Solo este mes' },
     aho: { quien: yo(), tipo: 'Colchón' },
     deu: { persona: yo(), pagadas: 0 },
   }[kind];
   S.form = { kind, id: item?.id || null, d: { fecha: defDate(), ...base, ...(item || {}) } };
   if (kind === 'aho') S.form.d.mes = item ? String(item.fecha || '').slice(0, 7) : S.mes;
-  if (kind === 'gas' && item)
+  if ((kind === 'gas' || kind === 'ing') && item)
     S.form.d.rep = !item.recurrente ? 'Solo este mes' : item.hasta ? 'Hasta un mes' : 'Todos los meses';
   if (kind === 'rec') {
     S.form.kind = 'gas';
@@ -85,7 +85,9 @@ function renderForm() {
     body = `<label class="field"><span>Concepto</span><input class="in" name="concepto" id="f-concepto" value="${esc(d.concepto)}" placeholder="Nómina de diciembre"></label>
   <div class="two"><label class="field"><span>Importe (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Fecha</span><input class="in" type="date" name="fecha" id="f-fecha" value="${esc(d.fecha)}"></label></div>
   <div class="field"><span>Quién lo cobra</span>${seg('persona', [...P, 'Extra'], d.persona)}</div>
-  <div class="field"><span>Tipo</span>${seg('tipo', ['Nómina', 'Paga extra', 'Otros'], d.tipo)}</div>`;
+  <div class="field"><span>Tipo</span>${seg('tipo', ['Nómina', 'Paga extra', 'Otros'], d.tipo)}</div>
+  <div class="field"><span>¿Se repite?</span>${seg('rep', ['Solo este mes', 'Todos los meses', 'Hasta un mes'], d.rep)}<small class="rs">Una nómina que se repite se cuenta sola cada mes, el mismo día que la apuntas. Cuando cambie la cantidad, ponle «Hasta un mes» a la antigua y apunta la nueva.</small></div>
+  <label class="field" id="f-hasta" ${d.rep === 'Hasta un mes' ? '' : 'hidden'}><span>Hasta qué mes (inclusive)</span><input class="in" type="month" name="hasta" value="${esc(d.hasta || '')}"></label>`;
   if (k === 'aho')
     body = `<div class="two"><label class="field"><span>Ahorro (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Mes</span><input class="in" type="month" name="mes" id="f-mes" value="${esc(d.mes)}"></label></div>
   <div class="field"><span>Quién lo aparta</span>${seg('quien', P, d.quien)}</div>
@@ -113,7 +115,8 @@ function renderForm() {
   }
   if (k === 'pag')
     body = `<label class="field"><span>Importe que ${esc(d.persona)} ha metido (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label>
-  <p class="rs">Es lo que se ha pasado de verdad a la cuenta común en ${esc(mShort(S.mes))}. Si la común pide más de la parte de la nómina que le toca, ese extra se resta primero de las metas, luego del colchón y al final del libre.</p>`;
+  <p class="rs"><b>Pon solo lo que va a la común</b>, sin el colchón ni otros ahorros, aunque lo hayáis ingresado todo junto. ${d.est != null ? 'La app calculaba ' + esc(eur(d.est)) + ' para ' + esc(mShort(S.mes)) + '.' : ''}</p>
+  <p class="err" id="f-aviso" hidden></p>`;
   if (k === 'met')
     body = `<label class="field"><span>Nombre de la meta</span><input class="in" name="nombre" id="f-nombre" value="${esc(d.nombre)}" placeholder="Casa, viaje a Japón, coche…"></label>
   <label class="field"><span>Objetivo (€)</span><input class="in" name="objetivo" id="f-objetivo" inputmode="decimal" value="${esc(inp(d.objetivo))}" placeholder="30.000"></label>
@@ -179,7 +182,7 @@ document.addEventListener('click', async (e) => {
     const p = t.dataset.apo,
       key = S.mes + '_' + p,
       ya = S.pag[key];
-    S.form = { kind: 'pag', id: ya ? key : null, key, d: { persona: p, importe: ya ? ya.comun : calc(S.mes).p[p].meter } };
+    S.form = { kind: 'pag', id: ya ? key : null, key, d: { persona: p, importe: ya ? ya.comun : calc(S.mes).p[p].meter, est: calc(S.mes).p[p].meter } };
     S.confirm = false;
     renderForm();
     return;
@@ -257,7 +260,27 @@ document.addEventListener('click', async (e) => {
   }
 });
 
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'imp-file' || !e.target.files[0] || !window.Importar) return;
+  const rd = new FileReader();
+  rd.onload = () => Importar.abrir(String(rd.result));
+  rd.readAsText(e.target.files[0], 'utf-8');
+  e.target.value = '';
+});
+
 document.addEventListener('input', (e) => {
+  if (/^b-(cuenta|bolsillo|colchon)$/.test(e.target.id || '')) {
+    const g = (k) => num((document.getElementById('b-' + k) || {}).value);
+    S.cfg = { ...S.cfg, banco: { fecha: today, cuenta: g('cuenta'), bolsillo: g('bolsillo'), colchon: g('colchon') } };
+    const out = $('#b-res');
+    if (out) out.innerHTML = cuadreHTML();
+    if (S.db && S.cfgReady)
+      S.db
+        .doc('config/main')
+        .set({ ...S.cfg })
+        .catch(() => {});
+    return;
+  }
   if (e.target.id === 'q') {
     S.q = e.target.value;
     const l = $('#movlist');
@@ -358,7 +381,29 @@ document.addEventListener('change', (e) => {
   }
 });
 
+document.addEventListener('input', (e) => {
+  if (!(S.form && S.form.kind === 'pag' && e.target.id === 'f-importe')) return;
+  const av = $('#f-aviso'),
+    v = num(e.target.value),
+    est = S.form.d.est;
+  if (!av || est == null) return;
+  const mucho = v > est + 25 && v > est * 1.1;
+  av.hidden = !mucho;
+  av.textContent = mucho ? `Es bastante más de lo estimado (${eur(est)}). Si incluye colchón o ahorro, quítalo: aquí solo va lo de la común.` : '';
+});
+
 document.addEventListener('click', (e) => {
+  if (e.target.closest('#bajar-datos')) {
+    const copia = Calculos.copiaSeguridad(S, today);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'economia-casa-' + today + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
   if (e.target.closest('[data-det]')) {
     S.detalle = !S.detalle;
     render();
@@ -466,6 +511,17 @@ document.addEventListener('submit', async (e) => {
     if (!data.fecha) {
       err.textContent = 'Pon una fecha.';
       return;
+    }
+    if (k === 'ing') {
+      data.recurrente = fd.rep && fd.rep !== 'Solo este mes';
+      data.hasta = fd.rep === 'Hasta un mes' ? fd.hasta || '' : '';
+      if (!data.recurrente) delete data.recurrente;
+      if (!data.hasta) delete data.hasta;
+      delete data.rep;
+      if (fd.rep === 'Hasta un mes' && !data.hasta) {
+        err.textContent = 'Elige hasta qué mes, o marca Todos los meses.';
+        return;
+      }
     }
     if (k === 'gas') data.pagadoPor = data.deQuien === 'Común' ? 'Cuenta conjunta' : data.deQuien;
     if (k === 'gas' && !data.hucha) delete data.hucha;

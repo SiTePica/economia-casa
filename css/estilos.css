@@ -1237,3 +1237,48 @@ main {
   color: var(--muted, #6b7280);
   padding: 6px 0;
 }
+
+.imp {
+  max-height: 90%;
+}
+.imp-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.imp-row {
+  border: 1px solid var(--line, #e6dfd3);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.imp-row.dup {
+  opacity: 0.55;
+}
+.imp-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.imp-top .imp-c {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.imp-sub {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 6px;
+}
+.imp-sub select {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #e6dfd3);
+  background: var(--card, #fff);
+  max-width: 46%;
+}

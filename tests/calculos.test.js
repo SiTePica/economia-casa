@@ -536,6 +536,45 @@ test('common leisure is split 50/50 by default, by salary if the household choos
   near(b.Ana.ocio, 75);
 });
 
+test('a recurring salary counts in every period from its date until its last month', () => {
+  try {
+    C.setDia(10);
+    const e = estado({
+      cfg: { ...cfgBase, desde: '2026-12', diaCobro: 10 },
+      ing: [
+        { id: 'n1', persona: 'Ana', tipo: 'Nómina', importe: 1000, fecha: '2026-12-10', recurrente: true, hasta: '2027-02' },
+        { id: 'n2', persona: 'Ana', tipo: 'Nómina', importe: 1400, fecha: '2027-03-10', recurrente: true },
+        { id: 'p1', persona: 'Pablo', tipo: 'Nómina', importe: 1000, fecha: '2026-12-10' },
+      ],
+    });
+    near(C.calc(e, P, '2026-12').p.Ana.nom, 1000);
+    near(C.calc(e, P, '2027-02').p.Ana.nom, 1000); // still the old one
+    near(C.calc(e, P, '2027-03').p.Ana.nom, 1400); // the new one takes over, the old one is over
+    near(C.calc(e, P, '2027-08').p.Ana.nom, 1400);
+    near(C.calc(e, P, '2027-03').p.Pablo.nom, 0); // a one-off salary does not repeat
+    assert.equal(C.ingresosMes(e, '2027-01')[0].fecha, '2027-01-10');
+  } finally {
+    C.setDia(1);
+  }
+});
+
+test('bank reconciliation: common money (account + pocket - colchón) against what is still to pay', () => {
+  const q = C.cuadreBanco({ cuenta: 21.19, bolsillo: 3660.39, colchon: 2467.67 }, 1000);
+  near(q.comun, 1213.91);
+  near(q.sobra, 213.91);
+  near(C.cuadreBanco({ cuenta: 100, bolsillo: 0, colchon: 0 }, 150).sobra, -50);
+  near(C.cuadreBanco(undefined, 10).sobra, -10);
+  const e = estado({ cfg: { ...cfgBase, desde: '2026-12', alquiler: 800, diaAlquiler: 20 }, gas: [{ id: 'g', concepto: 'Luz', importe: 50, fecha: '2026-12-25', deQuien: 'Común', tipo: 'Fijo', categoria: 'Casa' }] });
+  near(C.calc(e, P, '2026-12', '2026-12-10').porVencerCom, 850); // rent (day 20) + the light, nothing charged yet
+  near(C.calc(e, P, '2026-12', '2026-12-22').porVencerCom, 50); // rent already charged
+});
+
+test('the backup holds every collection', () => {
+  const c = C.copiaSeguridad({ cfg: { a: 1 }, ing: [1], gas: [2], aho: [3], deu: [4], met: [5], huc: [6], pag: { x: 1 } }, '2026-12-13');
+  assert.deepEqual(Object.keys(c), ['app', 'version', 'fecha', 'config', 'ingresos', 'gastos', 'ahorros', 'deudas', 'metas', 'huchas', 'pagos']);
+  assert.equal(c.fecha, '2026-12-13');
+});
+
 test('billing periods: cobro on day 10 makes a month run from the 10th to the 9th, named after the month it starts in', () => {
   try {
     C.setDia(10);

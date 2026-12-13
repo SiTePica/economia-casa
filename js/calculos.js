@@ -268,6 +268,54 @@
   }
 
   // The month `m` for both people: where each salary goes and the household totals.
+  // Income of a billing period. A recurring income (a salary that repeats) counts in every period from the one of its
+  // date until `hasta` (the month of its last payment, if set); each period gets its own copy dated on its charge day.
+  function ingresosMes(estado, m) {
+    const out = [];
+    for (const x of estado.ing) {
+      if (!x.recurrente) {
+        if (inM(x, m)) out.push(x);
+        continue;
+      }
+      const d = periodo(x.fecha);
+      if (d === '' || d > m) continue;
+      if (x.hasta && m > periodo(`${x.hasta}-${pad(diaCobro(x))}`)) continue;
+      if (d === m) {
+        out.push(x);
+        continue;
+      }
+      const ini = inicioPeriodo(m),
+        dia = diaCobro(x),
+        base = new Date(`${ini}T12:00`);
+      // the charge day inside the period: on or after its start, else in the next calendar month
+      let f = new Date(base.getFullYear(), base.getMonth(), dia, 12);
+      if (f < base) f = new Date(base.getFullYear(), base.getMonth() + 1, dia, 12);
+      out.push({ ...x, fecha: `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}` });
+    }
+    return out;
+  }
+  // Reconciliation with the bank: the common money really there (account + pocket, without the part that is the
+  // colchón) against what the common account still has to pay this month.
+  function cuadreBanco(b, porVencerCom) {
+    const comun = r2(num(b && b.cuenta) + num(b && b.bolsillo) - num(b && b.colchon));
+    return { comun, porPagar: r2(porVencerCom), sobra: r2(comun - porVencerCom) };
+  }
+  // Everything the household has saved, in one plain object (for the "Descargar mis datos" backup).
+  function copiaSeguridad(S, fecha) {
+    return {
+      app: 'Economía de casa',
+      version: 1,
+      fecha,
+      config: S.cfg,
+      ingresos: S.ing,
+      gastos: S.gas,
+      ahorros: S.aho,
+      deudas: S.deu,
+      metas: S.met,
+      huchas: S.huc,
+      pagos: S.pag,
+    };
+  }
   // `hoy` ('YYYY-MM-DD', optional): in the current month, expenses whose day has not arrived yet are not counted.
   function calc(estado, P, m, hoy) {
     setDia(estado.cfg.diaCobro);
@@ -286,7 +334,8 @@
     // The rent counts as pending until its day arrives, like any other payment of the period.
     const rentPend = !!(rent && hoy && m === periodo(hoy) && posDia(parseInt(c.diaAlquiler, 10) || 1) > posDia(parseInt(hoy.slice(8, 10), 10)));
     if (rentPend) r_porVencer += rent;
-    const I = estado.ing.filter((x) => inM(x, m));
+    const porVencerCom = r2(sum(estado.gas.filter((x) => active(x, m) && !x.hucha && !venc(x) && x.deQuien === 'Común')) + (rentPend ? rent : 0));
+    const I = ingresosMes(estado, m);
     // Savings are a record of the month they were put aside in (the form asks for «Mes»), not of the billing period.
     const A = estado.aho.filter((x) => String(x.fecha || '').slice(0, 7) === m);
     // Huchas are optional: in the current (or a future) month, what has not been noted as put aside yet is only a
@@ -295,7 +344,7 @@
     const H = estado.huc.map((h) => ({ h, c: aporteHucha(h, m), opc: opc(h) })).filter((x) => x.c > 0);
     const extra = sum(I.filter((x) => x.persona === 'Extra'));
     const sh = shares(I, c, P);
-    const r = { rent, G, I, A, H, p: {}, sh, porVencer: r2(r_porVencer) };
+    const r = { rent, G, I, A, H, p: {}, sh, porVencer: r2(r_porVencer), porVencerCom };
     // What each one has to put into the common account: rent + common fixed costs + common debts + the
     // estimated food budget. Recurring items count as a steady monthly amount (importe / cada), so a bill
     // that comes every 2 months does not make the transfer jump. The food estimate replaces the real
@@ -500,6 +549,9 @@
     aporteHucha,
     diaCobro,
     hastaPer,
+    ingresosMes,
+    cuadreBanco,
+    copiaSeguridad,
     setDia,
     periodo,
     inicioPeriodo,

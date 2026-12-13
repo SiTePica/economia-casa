@@ -135,7 +135,7 @@ function panelPersonal(x, pl) {
     filas = [
       ['var(--deu)', 'Deudas personales', x.deuP],
       ['var(--fijo)', 'Fijos tuyos (internet, suscripciones…)', x.fijoP],
-      ['var(--ahp)', 'Ahorro personal', x.ahP],
+      ['var(--ahp)', 'Ahorro personal (ya apartado)', x.ahP],
       ['var(--inv)', 'Inversión', x.ahI],
       ['var(--fijo)', 'Huchas ya apartadas', x.hucP + x.hucC - x.hucOpc],
     ].filter(([, , v]) => v > 0.004);
@@ -289,7 +289,7 @@ function renderResumen(r) {
         d = diasRestantes();
       return `<h3 class="sub">Comida este mes</h3><div class="og"><div class="t"><span>Supermercado</span><em class="${over ? 'over' : ''}">${esc(eur(gast))} de ${esc(eur(r.comida))}</em></div><div class="prog"><i style="width:${Math.min(100, (gast / r.comida) * 100)}%;${over ? 'background:var(--coral)' : ''}"></i></div><p class="rs ${over ? 'over' : ''}">${over ? 'Os habéis pasado ' + esc(eur(-left)) : 'Os quedan ' + esc(eur(left))}${d && !over ? ' · unos ' + esc(eur(r2(left / d))) + ' al día' : ''}.</p></div>`;
     })();
-    return comida + `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas${plan - meta > 0.005 ? ', menos ' + esc(eur(r2(plan - meta))) + ' que se quedan en la común' : ''}.</p></div>${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
+    return comida + (meta > 0.004 || hecho > 0.004 ? `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas${plan - meta > 0.005 ? ', menos ' + esc(eur(r2(plan - meta))) + ' que se quedan en la común' : ''}.</p></div>` : '')+`${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
   })()}
   </section>
   <div class="col2"><section class="card ${mh('Los dos')}${det}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap;text-align:right">${esc(eur(v))}${flecha(k, v)}</em></div>`).join('')}</div>${prev ? `<p class="rs">Las flechas comparan con el mes anterior${S.mes === curMes() ? ' hasta el mismo día' : ''}.</p>` : ''}` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
@@ -301,7 +301,7 @@ function itemRow(kind, x) {
   if (kind === 'gas')
     meta = [x.deQuien, x.tipo, x.deQuien === 'Común' ? 'cuenta conjunta' : ''].filter(Boolean).join(' · ');
   if (kind === 'ing')
-    meta = [x.persona === 'Extra' ? 'Extra (a medias)' : x.persona, x.tipo].filter(Boolean).join(' · ');
+    meta = [x.persona === 'Extra' ? 'Extra (a medias)' : x.persona, x.tipo, x.recurrente ? (x.hasta ? 'se repite hasta ' + mShort(x.hasta) : 'se repite cada mes') : ''].filter(Boolean).join(' · ');
   if (kind === 'aho')
     meta = [x.quien || '', x.tipo === 'Metas' && x.meta ? (S.met.find((m) => m.id === x.meta) || {}).nombre : '']
       .filter(Boolean)
@@ -488,6 +488,13 @@ function repMsg() {
     return 'Cada uno pone en proporción a lo que cobra. Este mes falta apuntar alguna nómina, así que de momento va a medias.';
   return `Cada uno pone en proporción a lo que cobra. Este mes: ${P.map((p) => esc(p) + ' ' + pct(r.sh[p])).join(' · ')}.`;
 }
+function cuadreHTML() {
+  const b = S.cfg.banco;
+  if (!b || b.fecha == null) return '<p class="rs">Rellena los saldos y aquí verás si llega.</p>';
+  const r = calc(S.mes),
+    q = Calculos.cuadreBanco(b, r.porVencerCom);
+  return `<div class="kv" style="margin-top:6px"><div><span>Dinero de la común ahora</span><em>${esc(eur(q.comun))}</em></div><div><span>Falta por pagar de la común este mes</span><em>${esc(eur(q.porPagar))}</em></div><div style="font-weight:700"><span>${q.sobra >= 0 ? 'Os sobrarán' : 'Os faltan'}</span><em class="${q.sobra < 0 ? 'over' : 'okc'}">${esc(eur(Math.abs(q.sobra)))}</em></div></div><p class="rs">Apuntado el ${esc(b.fecha)}. Cuenta + bolsillo − colchón, menos lo que aún no se ha cobrado de la común (incluye el alquiler si aún no ha llegado su día).</p>`;
+}
 function renderAju() {
   const c = S.cfg;
   return `<div class="grid"><section class="card"><h2>Alquiler</h2><p class="rs">Se suma solo cada mes a los fijos de cada uno, según el reparto de gastos comunes.</p>
@@ -503,6 +510,13 @@ function renderAju() {
   ${seg('reparto', ['Según la nómina', 'A medias'], c.reparto === 'mitad' ? 'A medias' : 'Según la nómina')}
   <p class="rs" id="c-rep">${repMsg()}</p>
   <div class="field"><span>Ocio y salidas comunes (restaurantes, cafés…)</span>${seg('repartoOcio', ['A medias', 'Según la nómina'], c.repartoOcio === 'nomina' ? 'Según la nómina' : 'A medias')}</div></section>
+  <section class="card"><h2>Cuadrar con el banco</h2><p class="rs">Pon lo que ves hoy en el banco y la app te dice si la común llega para lo que falta por pagar este mes.</p>
+  <label class="field"><span>Saldo de la cuenta (€)</span><input class="in" id="b-cuenta" inputmode="decimal" value="${esc(inp((c.banco || {}).cuenta))}"></label>
+  <label class="field"><span>Saldo del bolsillo donde guardáis la común (€)</span><input class="in" id="b-bolsillo" inputmode="decimal" value="${esc(inp((c.banco || {}).bolsillo))}"></label>
+  <label class="field"><span>De ese bolsillo, lo que es colchón o ahorro (€)</span><input class="in" id="b-colchon" inputmode="decimal" value="${esc(inp((c.banco || {}).colchon))}"></label>
+  <div id="b-res">${cuadreHTML()}</div></section>
+  <section class="card"><h2>Importar movimientos del banco</h2><p class="rs">Descarga el extracto de tu banco en CSV (en Revolut: Cuenta → Extracto → Excel/CSV) y elígelo aquí. Verás los gastos, con lo que ya está apuntado sin marcar, y eliges cuáles añadir. No se envía a ningún sitio.</p><input type="file" id="imp-file" accept=".csv,text/csv"><p class="rs over" id="imp-msg"></p></section>
+  <section class="card"><h2>Copia de seguridad</h2><p class="rs">Descarga todos vuestros datos en un archivo, por si pasa algo. Guárdalo en un sitio seguro: tiene vuestras cifras.</p><button class="btn" id="bajar-datos">Descargar mis datos</button></section>
   <section class="card"><h2>Tutorial</h2><p class="rs">Una guía corta de cómo funciona la app.</p><button class="btn" id="ver-tutorial">Ver el tutorial</button></section>
   <section class="card"><h2>Ahorro de cada mes</h2><p class="rs">La cuenta común se lleva lo que cuestan alquiler, fijos y comida. Del resto de la nómina de ese mes, esto va al ahorro, primero el colchón; lo demás es vuestro libre. Si un mes se cobra menos, el ahorro se recorta antes que el libre.</p><div class="two">
   <label class="field"><span>Colchón % de la nómina</span><input class="in" id="c-pcol" inputmode="decimal" value="${esc(inp(c.pcol))}"></label>

@@ -78,7 +78,7 @@ function renderForm() {
   <div class="field" id="f-cada" ${d.rep === 'Solo este mes' ? 'hidden' : ''}><span>Cada cuánto os lo pasan</span><div class="seg" role="radiogroup">${CADA.map(([v, l]) => `<label><input type="radio" name="cada" value="${v}" ${String(d.cada || 1) === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div><small class="rs">Se cuenta desde el mes de la fecha. Por ejemplo, el agua cada 2 meses: pon la fecha del último recibo.</small></div>
   <label class="field" id="f-hasta" ${d.rep === 'Hasta un mes' ? '' : 'hidden'}><span>Hasta qué mes (inclusive)</span><input class="in" type="month" name="hasta" value="${esc(d.hasta || '')}"><small class="rs">Empieza en el mes de la fecha y se cuenta hasta este mes incluido.</small></label>
   <div class="field"><span>De quién es</span>${seg('deQuien', [...P, 'Común'], d.deQuien)}</div>
-  <div class="field"><span>Tipo</span>${seg('tipo', ['Fijo', 'Personal', 'Ocio'], d.tipo)}</div>
+  <div class="field"><span>¿Para qué es?</span>${seg('tipo', ['Fijo', 'Personal', 'Ocio'], d.tipo)}<small class="rs">Fijo: lo que hay que pagar sí o sí (alquiler, luz, deudas). Personal: el día a día. Ocio: salidas y caprichos. Es independiente de si se repite.</small></div>
   ${S.huc.length ? `<div class="field"><span>¿Se paga de una hucha?</span><div class="seg" role="radiogroup">${[['', 'No'], ...S.huc.map((h) => [h.id, h.nombre])].map(([v, l]) => `<label><input type="radio" name="hucha" value="${esc(v)}" ${(d.hucha || '') === v ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div><small class="rs">Si sale de una hucha no cuenta otra vez en el mes: ya lo habéis ido apartando.</small></div>` : ''}
   `;
   if (k === 'ing')
@@ -346,6 +346,10 @@ document.addEventListener('change', (e) => {
 });
 
 document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-det]')) {
+    S.detalle = !S.detalle;
+    render();
+  }
   if (e.target.closest('#ver-tutorial') && window.Tutorial) Tutorial.abrir(false);
 });
 

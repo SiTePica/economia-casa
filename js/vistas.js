@@ -99,6 +99,9 @@ function tile(color, title, real, plan, kind, extra = '', vacio = 'Sin nómina a
         : `de ${esc(eur(plan))} · objetivo cumplido`;
   return `<div class="tile"><div class="ring" style="--p:${Math.min(100, Math.max(0, p))};--c:${over ? 'var(--coral)' : color}"><span>${p}%</span></div><div class="tx"><div class="tt"><i class="sq" style="background:${color}"></i>${title}</div><b class="${over ? 'over' : ''}">${esc(eur(real))}</b><div class="rs ${over ? 'over' : ''}">${info}</div>${extra}</div></div>`;
 }
+// Colchón and metas only show up once someone has set a percentage for them or has saved something into them.
+const colOn = () => num(S.cfg.pcol) > 0 || S.aho.some((a) => isCol(a.tipo));
+const metOn = () => num(S.cfg.pmet) > 0 || S.aho.some((a) => a.tipo === 'Metas');
 function panelComun(x, pl, p) {
   const c = S.cfg,
     gastado = r2(x.fijo + x.deuC),
@@ -115,11 +118,11 @@ function panelComun(x, pl, p) {
       `<div><span><i class="sq" style="background:${color}"></i>${nombre}</span><em>${hecho != null && plan > 0 && hecho >= plan - 0.005 ? '<span class="okc">✓</span> ' : ''}${esc(eur(plan))}</em></div>`;
   return `<div class="tiles">
   <div class="tile"><div class="ring" style="--p:${Math.min(100, Math.max(0, pc))};--c:var(--fijo)"><span>${pc}%</span></div><div class="tx"><div class="tt"><i class="sq" style="background:var(--fijo)"></i>Cuenta común</div><b>${esc(eur(x.base))}</b><div class="rs">${x.metido != null ? 'Es lo que has metido. La estimación era ' + esc(eur(x.meter)) + '.' : 'Es lo que tienes que meter este mes.'} Ya se ha gastado ${esc(eur(gastado))}.</div><div class="rs">${parts.map(([n, v]) => esc(n) + ' ' + esc(eur(v))).join(' · ')}</div></div></div>
-  ${tile('var(--aho)', 'Colchón', x.ahCol, col, 'ahorro', '', x.nom ? (num(c.pcol) > 0 ? 'La común se lleva esta parte este mes' : 'Sin objetivo este mes (se cambia en Ajustes)') : undefined)}
-  ${tile('var(--met)', 'Metas', x.ahMet, met, 'ahorro', '', x.nom ? (num(c.pmet) > 0 ? 'La común se lleva esta parte este mes' : 'Sin objetivo este mes (se cambia en Ajustes)') : undefined)}
+  ${colOn() ? tile('var(--aho)', 'Colchón', x.ahCol, col, 'ahorro', '', x.nom ? (num(c.pcol) > 0 ? 'La común se lleva esta parte este mes' : 'Sin objetivo este mes (se cambia en Ajustes)') : undefined) : ''}
+  ${metOn() ? tile('var(--met)', 'Metas', x.ahMet, met, 'ahorro', '', x.nom ? (num(c.pmet) > 0 ? 'La común se lleva esta parte este mes' : 'Sin objetivo este mes (se cambia en Ajustes)') : undefined) : ''}
   </div>
   <h3 class="sub">Para meter este mes</h3>
-  <div class="kv" style="margin-top:6px">${x.metido != null ? `<div><span><i class="sq" style="background:var(--fijo)"></i>Cuenta común</span><em><span class="okc">✓</span> ${esc(eur(x.metido))} metido</em></div>` : fila('var(--fijo)', 'Cuenta común', x.meter)}${fila('var(--aho)', 'Colchón', col, x.ahCol)}${fila('var(--met)', 'Metas', met, x.ahMet)}<div style="font-weight:700"><span>Total</span><em>${esc(eur(r2(x.base + col + met)))}</em></div></div>
+  <div class="kv" style="margin-top:6px">${x.metido != null ? `<div><span><i class="sq" style="background:var(--fijo)"></i>Cuenta común</span><em><span class="okc">✓</span> ${esc(eur(x.metido))} metido</em></div>` : fila('var(--fijo)', 'Cuenta común', x.meter)}${colOn() ? fila('var(--aho)', 'Colchón', col, x.ahCol) : ''}${metOn() ? fila('var(--met)', 'Metas', met, x.ahMet) : ''}<div style="font-weight:700"><span>Total</span><em>${esc(eur(r2(x.base + col + met)))}</em></div></div>
   <button class="btn ${x.metido != null ? '' : 'pri'}" data-apo="${esc(p)}" style="margin-top:10px">${x.metido != null ? 'Cambiar lo que he metido' : 'Ya he metido en la común'}</button>
   ${x.exceso > 0.004 ? `<p class="rs over">La común se lleva ${esc(eur(x.base))} de tu nómina de ${esc(eur(x.nom))}, y para ahorrar quedan ${esc(eur(r2(Math.max(0, x.nom - x.base))))}. Por eso este mes${x.recCol > 0.004 ? ' el colchón baja ' + esc(eur(x.recCol)) : ''}${x.recCol > 0.004 && x.recMet > 0.004 ? ' y' : ''}${x.recMet > 0.004 ? ' las metas bajan ' + esc(eur(x.recMet)) : ''}${x.recLib > 0.004 ? ' y tu libre baja ' + esc(eur(x.recLib)) : ''}.</p>` : ''}`;
 }
@@ -250,8 +253,10 @@ function renderResumen(r) {
   const aviso = avisos.length
     ? `<div class="aviso"><b>Este mes no llega para todo el ahorro.</b> La común se lleva más de lo previsto y ${avisos.map(esc).join(' · ')}.</div>`
     : '';
+  const det = S.detalle ? '' : ' det';
+  const btnDet = S.view === 'Los dos' ? `<button class="btn btn-det" data-det="1">${S.detalle ? 'Ocultar detalle' : 'Ver detalle'}</button>` : '';
   return `${pick}${vsel}${aviso}<div class="resumen"><div class="grid">${P.map((p) => personCard(p, r.p[p])).join('')}</div>
-  <div class="grid both"><section class="card ${mh('Los dos')}"><div class="head"><h2>Los dos</h2></div><div class="kv">
+  <div class="grid both"><section class="card ${mh('Los dos')}${det}"><div class="head"><h2>Los dos</h2></div><div class="kv">
   <div><span>Reparto de comunes</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + pct(r.sh[p]) + '</span>').join('')}</em></div>
   ${r.sh.modo === 'falta' ? '<p class="rs" style="margin:-4px 0 6px">A medias hasta que estén las dos nóminas del mes.</p>' : ''}
   <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent ? (r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.rent * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.rent / 2)) + ' cada uno</span>') : ''}</em></div>
@@ -284,8 +289,8 @@ function renderResumen(r) {
     return comida + `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas${plan - meta > 0.005 ? ', menos ' + esc(eur(r2(plan - meta))) + ' que se quedan en la común' : ''}.</p></div>${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
   })()}
   </section>
-  <div class="col2"><section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap;text-align:right">${esc(eur(v))}${flecha(k, v)}</em></div>`).join('')}</div>${prev ? `<p class="rs">Las flechas comparan con el mes anterior${S.mes === curMes() ? ' hasta el mismo día' : ''}.</p>` : ''}` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
-  ${proximosHTML()}${evolucionHTML()}</div></div></div>`;
+  <div class="col2"><section class="card ${mh('Los dos')}${det}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap;text-align:right">${esc(eur(v))}${flecha(k, v)}</em></div>`).join('')}</div>${prev ? `<p class="rs">Las flechas comparan con el mes anterior${S.mes === curMes() ? ' hasta el mismo día' : ''}.</p>` : ''}` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
+  ${proximosHTML()}<div class="${S.detalle ? '' : 'det'}">${evolucionHTML()}</div>${btnDet}</div></div></div>`;
 }
 
 function itemRow(kind, x) {

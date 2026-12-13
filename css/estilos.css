@@ -1218,3 +1218,11 @@ main {
 .tut-dots span.on {
   background: var(--band, #0e4a6b);
 }
+
+.det {
+  display: none !important;
+}
+.btn-det {
+  margin: 8px 0 0;
+  width: 100%;
+}

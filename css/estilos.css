@@ -1295,3 +1295,5 @@ main {
 .pgtot { display: flex; gap: 2px; height: 12px; margin-top: 6px; border-radius: 6px; overflow: hidden; }
 .pgtot i { display: block; min-width: 3px; }
 .pgtot i.hecho { opacity: 0.35; }
+
+.btn.archivo { display: inline-flex; align-items: center; cursor: pointer; }

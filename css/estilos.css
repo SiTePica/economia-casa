@@ -1087,16 +1087,17 @@ main {
 }
 .pg {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  align-items: baseline;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
   gap: 10px;
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
 .pg .dia {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  color: #fff;
   background: var(--mist);
   display: grid;
   place-items: center;
@@ -1282,3 +1283,15 @@ main {
   background: var(--card, #fff);
   max-width: 46%;
 }
+
+.pgm { min-width: 0; }
+.pgt { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.pgb { height: 5px; border-radius: 3px; background: var(--mist); margin-top: 5px; overflow: hidden; }
+.pgb i { display: block; height: 100%; border-radius: 3px; }
+.pgc { display: block; margin-top: 3px; font-size: 12px; color: var(--soft); }
+.pg.pasado .pgc { color: var(--green); }
+.pgres .t { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); margin-top: 10px; }
+.pgres .t b { color: inherit; font-size: 15px; }
+.pgtot { display: flex; gap: 2px; height: 12px; margin-top: 6px; border-radius: 6px; overflow: hidden; }
+.pgtot i { display: block; min-width: 3px; }
+.pgtot i.hecho { opacity: 0.35; }

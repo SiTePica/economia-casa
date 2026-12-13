@@ -61,7 +61,7 @@ function heroPersona(x, pl) {
     x.metido != null
       ? `<small>Te falta por meter</small><b class="${falta > 0.004 ? '' : 'okc'}">${esc(eur(falta))}</b><span class="rs">${falta > 0.004 ? 'colchón y metas · ' : ''}ya has metido ${esc(eur(x.metido))} en la común</span>`
       : `<small>Tienes que meter este mes</small><b>${esc(eur(meter))}</b><span class="rs">común + colchón + metas</span>`;
-  return `<div class="hero2"><div>${izq}</div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">${esc(ritmo(queda))}</span>${x.pend > 0.004 ? `<span class="rs">Ya descontados ${esc(eur(x.pend))} de pagos tuyos que aún no se han cobrado</span>` : ''}</div></div>`;
+  return `<div class="hero2"><div>${izq}</div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">${esc(ritmo(queda))}</span>${x.pend > 0.004 ? `<span class="rs">Ya descontados ${esc(eur(x.pend))} de pagos tuyos que aún no se han cobrado</span>` : ''}${x.hucOpc > 0.004 ? `<span class="rs">Si además apartas lo previsto de las huchas (${esc(eur(x.hucOpc))}, opcional), te quedarían ${esc(eur(x.quedaSiApartas))}</span>` : ''}</div></div>`;
 }
 function personCard(p, x) {
   const c = S.cfg,
@@ -135,13 +135,14 @@ function panelPersonal(x, pl) {
       ['var(--deu)', 'Deudas personales', x.deuP],
       ['var(--ahp)', 'Ahorro personal', x.ahP],
       ['var(--inv)', 'Inversión', x.ahI],
-      ['var(--fijo)', 'Huchas (seguro, mantenimiento…)', x.hucP + x.hucC],
+      ['var(--fijo)', 'Huchas ya apartadas', x.hucP + x.hucC - x.hucOpc],
     ].filter(([, , v]) => v > 0.004);
   return `<div class="tiles">
   <div class="tile"><div class="tx" style="width:100%"><div class="tt"><i class="sq" style="background:var(--ocio)"></i>Para gastar</div><div class="rs">Llevas gastado ${esc(eur(x.gasto))} de ${esc(eur(pg))}${x.gasto > pg ? ' · te has pasado ' + esc(eur(r2(x.gasto - pg))) : ''}.${x.pend > 0.004 ? ' Y aún tienes por pagar ' + esc(eur(x.pend)) + ' de tus pagos programados.' : ''}</div><div class="meter" style="margin-top:8px"><i style="width:${pg > 0 ? Math.min(100, (x.gasto / pg) * 100) : 100}%;background:${x.gasto > pg ? 'var(--coral)' : 'var(--ocio)'}"></i></div></div></div>
   </div>
   <h3 class="sub">Ya comprometido de tu libre</h3>
   <div class="kv" style="margin-top:6px">${filas.map(([col, n, v]) => fila(col, n, v)).join('') || '<p class="rs">Nada comprometido este mes.</p>'}<div style="font-weight:700"><span>Total comprometido</span><em>${esc(eur(x.compro))}</em></div></div>
+  ${x.hucOpc > 0.004 ? `<p class="rs">Huchas pendientes de apartar este mes: ${esc(eur(x.hucOpc))}. Son opcionales: no se descuentan de lo que te queda hasta que las apuntes en la hucha. Lo que no apartes un mes se reparte entre los meses siguientes.</p>` : ''}
   <p class="rs">Tu libre es lo que queda de la nómina tras la común y el ahorro${x.otros ? ', más ' + esc(eur(x.otros)) + ' de otros ingresos' : ''}: ${esc(eur(x.libPres))}. De ahí salen primero las deudas, el ahorro personal y las huchas, y lo que queda (${esc(eur(pg))}) es para gastar.</p>`;
 }
 

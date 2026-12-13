@@ -289,7 +289,10 @@
     const I = estado.ing.filter((x) => inM(x, m));
     // Savings are a record of the month they were put aside in (the form asks for «Mes»), not of the billing period.
     const A = estado.aho.filter((x) => String(x.fecha || '').slice(0, 7) === m);
-    const H = estado.huc.map((h) => ({ h, c: aporteHucha(h, m) })).filter((x) => x.c > 0);
+    // Huchas are optional: in the current (or a future) month, what has not been noted as put aside yet is only a
+    // suggestion and is not taken off what is left to spend. Past months count as planned.
+    const opc = (h) => !!hoy && m >= periodo(hoy) && !planHucha(h, m).registrado;
+    const H = estado.huc.map((h) => ({ h, c: aporteHucha(h, m), opc: opc(h) })).filter((x) => x.c > 0);
     const extra = sum(I.filter((x) => x.persona === 'Extra'));
     const sh = shares(I, c, P);
     const r = { rent, G, I, A, H, p: {}, sh, porVencer: r2(r_porVencer) };
@@ -315,6 +318,7 @@
       const ing = nom + otros;
       const hucC = H.filter((x) => x.h.deQuien === 'Común').reduce((t, x) => t + x.c * sh[p], 0);
       const hucP = H.filter((x) => x.h.deQuien === p).reduce((t, x) => t + x.c, 0);
+      const hucOpc = r2(H.filter((x) => x.opc && (x.h.deQuien === p || x.h.deQuien === 'Común')).reduce((t, x) => t + (x.h.deQuien === 'Común' ? x.c * sh[p] : x.c), 0));
       const alq = rent * sh[p],
         fijo = alq + by('Fijo'),
         pers = by('Personal'),
@@ -361,7 +365,7 @@
         libPres = r2(nom - base - colObj - metObj + otros);
       // The libre first pays what is already committed from it (personal debts, personal saving, investment, huchas);
       // what is left is for spending (personal + ocio).
-      const compro = r2(ahP + ahI + deuP + hucP + hucC),
+      const compro = r2(ahP + ahI + deuP + hucP + hucC - hucOpc),
         gasto = r2(pers + ocio),
         paraGastar = r2(libPres - compro),
         // Own payments of this period that have not been charged yet (their day has not arrived): the money is
@@ -369,6 +373,7 @@
         pend = r2(sum(estado.gas.filter((x) => active(x, m) && !x.hucha && !venc(x) && x.deQuien === p && (x.categoria === 'Deudas' || x.tipo === 'Personal' || x.tipo === 'Ocio')))),
         quedaAntes = r2(paraGastar - gasto),
         queda = r2(quedaAntes - pend);
+      const quedaSiApartas = r2(queda - hucOpc);
       const sobraRaw = ing - fijo - deuP - deuC - pers - ocio - ahCol - ahMet - ahP - ahI - hucP - hucC,
         sobra = r2(sobraRaw);
       let est = 'Bien',
@@ -431,6 +436,8 @@
         deuP,
         deuC,
         gastadoCom,
+        hucOpc,
+        quedaSiApartas,
       };
     }
     // Who advanced money for common costs (kept for older data with pagadoPor set to a person).

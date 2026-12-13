@@ -503,6 +503,22 @@ test('common account: "ya gastado" counts every common expense already charged a
   near(C.calc(e, P, '2026-12', '2026-12-10').p.Ana.gastadoCom, 500 + 50); // rent 1000/2 + (40+60)/2
 });
 
+test('huchas are optional: not taken off "queda" in the current month until put aside', () => {
+  const e = estado({
+    cfg: { ...cfgBase, desde: '2026-12' },
+    ing: [{ persona: 'Ana', tipo: 'Nómina', importe: 1000, fecha: '2026-12-01' }, { persona: 'Pablo', tipo: 'Nómina', importe: 1000, fecha: '2026-12-01' }],
+    gas: [],
+    huc: [{ id: 'h', nombre: 'Seguro', importe: 120, cada: '12', inicio: '2026-12', vence: '2026-12', deQuien: 'Ana' }],
+  });
+  const a = C.calc(e, P, '2026-12', '2026-12-05').p.Ana;
+  near(a.hucOpc, 10); // 120 over the 12 months of the cycle
+  near(a.quedaSiApartas, a.queda - 10);
+  e.huc[0].aportes = { '2026-12': 40 };
+  const b = C.calc(e, P, '2026-12', '2026-12-05').p.Ana;
+  near(b.hucOpc, 0); // registered: it counts as put aside (40) and no longer as pending
+  near(b.queda, a.queda - 40);
+});
+
 test('billing periods: cobro on day 10 makes a month run from the 10th to the 9th, named after the month it starts in', () => {
   try {
     C.setDia(10);

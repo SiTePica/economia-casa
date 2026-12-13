@@ -104,7 +104,7 @@ const colOn = () => num(S.cfg.pcol) > 0 || S.aho.some((a) => isCol(a.tipo));
 const metOn = () => num(S.cfg.pmet) > 0 || S.aho.some((a) => a.tipo === 'Metas');
 function panelComun(x, pl, p) {
   const c = S.cfg,
-    gastado = r2(x.fijo + x.deuC),
+    gastado = x.gastadoCom,
     pc = x.base > 0 ? Math.round((gastado / x.base) * 100) : 0,
     col = x.colObj,
     met = x.metObj,

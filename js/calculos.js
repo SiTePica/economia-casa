@@ -284,8 +284,8 @@
     const G = estado.gas.filter((x) => active(x, m) && !x.hucha && venc(x));
     r_porVencer = sum(estado.gas.filter((x) => active(x, m) && !x.hucha && !venc(x)));
     // The rent counts as pending until its day arrives, like any other payment of the period.
-    if (rent && hoy && m === periodo(hoy) && posDia(parseInt(c.diaAlquiler, 10) || 1) > posDia(parseInt(hoy.slice(8, 10), 10)))
-      r_porVencer += rent;
+    const rentPend = !!(rent && hoy && m === periodo(hoy) && posDia(parseInt(c.diaAlquiler, 10) || 1) > posDia(parseInt(hoy.slice(8, 10), 10)));
+    if (rentPend) r_porVencer += rent;
     const I = estado.ing.filter((x) => inM(x, m));
     // Savings are a record of the month they were put aside in (the form asks for «Mes»), not of the billing period.
     const A = estado.aho.filter((x) => String(x.fecha || '').slice(0, 7) === m);
@@ -329,6 +329,9 @@
         (t, x) => t + num(x.importe) * sh[p],
         0,
       );
+      // What has really left the common account so far: every common expense already charged (whatever its type)
+      // plus the rent once its day has arrived, each one's share.
+      const gastadoCom = r2(G.filter((x) => x.deQuien === 'Común').reduce((t, x) => t + num(x.importe) * sh[p], 0) + (rentPend ? 0 : rent * sh[p]));
       const libre = pers + ocio + ahP + ahI + deuP + hucP + hucC;
       const aPart = (x) => (x.deQuien === p ? aporte(x) : x.deQuien === 'Común' ? aporte(x) * sh[p] : 0);
       const aFijos = estado.gas
@@ -427,6 +430,7 @@
         bad,
         deuP,
         deuC,
+        gastadoCom,
       };
     }
     // Who advanced money for common costs (kept for older data with pagadoPor set to a person).

@@ -489,6 +489,20 @@ test('estimar: months left at the current pace, counted from the first contribut
   assert.equal(C.estimar([{ fecha: '2026-03-01', importe: 1 }], 1e9, '2026-03'), null); // more than 100 years
 });
 
+test('common account: "ya gastado" counts every common expense already charged and the rent only from its day', () => {
+  const e = estado({
+    cfg: { ...cfgBase, desde: '2026-12', diaAlquiler: 3 },
+    ing: [{ persona: 'Ana', tipo: 'Nómina', importe: 1000, fecha: '2026-12-01' }, { persona: 'Pablo', tipo: 'Nómina', importe: 1000, fecha: '2026-12-01' }],
+    gas: [
+      { id: 'a', concepto: 'Cena', importe: 40, fecha: '2026-12-05', deQuien: 'Común', tipo: 'Ocio', categoria: 'Comida' },
+      { id: 'b', concepto: 'Luz', importe: 60, fecha: '2026-12-06', deQuien: 'Común', tipo: 'Fijo', categoria: 'Casa' },
+      { id: 'c', concepto: 'Mio', importe: 30, fecha: '2026-12-06', deQuien: 'Ana', tipo: 'Personal', categoria: 'Ocio' },
+    ],
+  });
+  near(C.calc(e, P, '2026-12', '2026-12-02').p.Ana.gastadoCom, 0); // rent (day 3) and the rest not yet
+  near(C.calc(e, P, '2026-12', '2026-12-10').p.Ana.gastadoCom, 500 + 50); // rent 1000/2 + (40+60)/2
+});
+
 test('billing periods: cobro on day 10 makes a month run from the 10th to the 9th, named after the month it starts in', () => {
   try {
     C.setDia(10);

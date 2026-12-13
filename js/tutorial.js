@@ -98,12 +98,14 @@
     const lista = conConfig ? PASOS : PASOS.filter((p) => !p.config),
       p = lista[i],
       ult = i === lista.length - 1;
-    el.innerHTML = `<div class="sheet tut" role="dialog" aria-modal="true" aria-label="Tutorial">
+    el.innerHTML = `<div class="sheet tut" tabindex="-1" role="dialog" aria-modal="true" aria-label="Tutorial">
       <p class="tut-n">Paso ${i + 1} de ${lista.length}</p>
       <h3>${esc(p.t)}</h3>${p.html(S.cfg)}
       <div class="tut-dots">${lista.map((_, k) => `<span class="${k === i ? 'on' : ''}"></span>`).join('')}</div>
       <div class="acts">${i > 0 ? '<button class="btn" data-tu="atras">Atrás</button>' : '<button class="btn" data-tu="saltar">Saltar</button>'}
       <button class="btn pri" data-tu="sig">${ult ? 'Empezar' : 'Siguiente'}</button></div></div>`;
+    const d = el.querySelector('.tut');
+    if (d) d.focus({ preventScroll: true });
   }
   async function guardar() {
     const g = (id) => ($('#tu-' + id) || {}).value,
@@ -145,6 +147,21 @@
     });
     document.body.appendChild(el);
     pintar();
+    const tecla = (e) => {
+      if (!el) return document.removeEventListener('keydown', tecla);
+      if (e.key === 'Escape') return cerrar();
+      if (/^(INPUT|TEXTAREA)$/.test((e.target || {}).tagName)) {
+        if (e.key === 'Enter') el.querySelector('[data-tu=sig]').click();
+        return;
+      }
+      if (e.key === 'ArrowRight' || e.key === 'Enter') el.querySelector('[data-tu=sig]').click();
+      if (e.key === 'ArrowLeft') {
+        const a = el.querySelector('[data-tu=atras]');
+        if (a) a.click();
+      }
+    };
+    document.addEventListener('keydown', tecla);
+    el.querySelector('.tut').focus();
   }
   window.Tutorial = {
     ...api,

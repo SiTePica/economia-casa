@@ -1188,6 +1188,9 @@ main {
 .aviso b{display:block;margin-bottom:2px}
 .month b .rango{display:block;font:500 12px Inter,sans-serif;opacity:.8;margin-top:1px}
 
+.tut:focus {
+  outline: none;
+}
 .tut-shade {
   z-index: 30;
 }

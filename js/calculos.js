@@ -151,6 +151,18 @@
     const extra = sum(I.filter((x) => x.persona === 'Extra'));
     const sh = shares(I, c, P);
     const r = { rent, G, I, A, H, p: {}, sh };
+    // What each one has to put into the common account: rent + common fixed costs + common debts + the
+    // estimated food budget. Recurring items count as a steady monthly amount (importe / cada), so a bill
+    // that comes every 2 months does not make the transfer jump. The food estimate replaces the real
+    // "Supermercado" expenses (they are not added on top of it).
+    const comidaEst = Math.max(0, num(c.comida));
+    r.comida = comidaEst;
+    const aporte = (x) => {
+      if (x.hucha || (comidaEst > 0 && x.categoria === 'Supermercado')) return 0;
+      if (!x.recurrente) return inM(x, m) ? num(x.importe) : 0;
+      const d = String(x.fecha || '').slice(0, 7);
+      return d !== '' && d <= m && (!x.hasta || m <= x.hasta) ? num(x.importe) / cadaN(x) : 0;
+    };
     for (const p of P) {
       const part = (x) => (x.deQuien === p ? num(x.importe) : x.deQuien === 'Común' ? num(x.importe) * sh[p] : 0);
       const by = (t) => G.filter((x) => x.tipo === t && x.categoria !== 'Deudas').reduce((s, x) => s + part(x), 0);
@@ -174,12 +186,21 @@
         0,
       );
       const libre = pers + ocio + ahP + ahI + deuP + hucP + hucC;
+      const aPart = (x) => (x.deQuien === p ? aporte(x) : x.deQuien === 'Común' ? aporte(x) * sh[p] : 0);
+      const aFijos = estado.gas
+        .filter((x) => x.tipo === 'Fijo' && x.categoria !== 'Deudas')
+        .reduce((t, x) => t + aPart(x), 0);
+      const aDeu = estado.gas
+        .filter((x) => x.categoria === 'Deudas' && x.deQuien === 'Común')
+        .reduce((t, x) => t + aporte(x) * sh[p], 0);
+      const aComida = comidaEst * sh[p];
+      const meter = r2(alq + aFijos + aDeu + aComida);
       const sobraRaw = ing - fijo - deuP - deuC - pers - ocio - ahCol - ahMet - ahP - ahI - hucP - hucC,
         sobra = r2(sobraRaw);
       let est = 'Bien',
         bad = false;
       if (!nom) est = 'Falta la nómina';
-      else if (r2(fijo + deuC) > r2((nom * c.pf) / 100)) {
+      else if (meter > r2((nom * c.pf) / 100)) {
         est = 'Fijos por encima del ' + c.pf + '%';
         bad = true;
       } else if (r2(libre) > r2((nom * num(c.pli)) / 100 + otros)) {
@@ -200,6 +221,10 @@
         hucC,
         hucP,
         fijo,
+        meter,
+        aFijos: r2(aFijos),
+        aDeu: r2(aDeu),
+        aComida: r2(aComida),
         pers,
         ocio,
         ahCol,

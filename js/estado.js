@@ -114,7 +114,7 @@ const S = {
   met: [],
   huc: [],
   pag: {},
-  cfg: { alquiler: 798, desde: '2026-12', pf: 50, pcol: 10, pmet: 10, pli: 30 },
+  cfg: { alquiler: 798, desde: '2026-12', pf: 50, pcol: 10, pmet: 10, pli: 30, comida: 0 },
   cfgReady: false,
   mes: today.slice(0, 7),
   tab: 'resumen',

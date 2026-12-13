@@ -1046,3 +1046,37 @@ main {
 .og .rs {
   margin: 4px 0 0;
 }
+.hero2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px 0 12px;
+}
+.hero2 > div {
+  background: var(--mist);
+  border-radius: 14px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.hero2 small {
+  display: block;
+  font-size: 13px;
+  color: var(--soft);
+}
+.hero2 b {
+  display: block;
+  font-size: 24px;
+  line-height: 1.2;
+  margin: 2px 0;
+  white-space: nowrap;
+}
+.hero2 b.over {
+  color: var(--coral);
+}
+.hero2 b.okc {
+  color: var(--green);
+}
+.hero2 .rs {
+  display: block;
+  font-size: 12.5px;
+}

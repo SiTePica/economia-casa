@@ -60,7 +60,7 @@ async function loadAll() {
   S.huc = by('huchas');
   S.pag = Object.fromEntries(data.filter((d) => d.col === 'pagos').map((d) => [d.id, d.data]));
   const cf = data.find((d) => d.col === 'config' && d.id === 'main'),
-    base = { alquiler: 0, desde: today.slice(0, 7), reparto: 'nomina', pf: 50, pcol: 10, pmet: 10, pli: 30 };
+    base = { alquiler: 0, desde: today.slice(0, 7), reparto: 'nomina', pf: 50, pcol: 10, pmet: 10, pli: 30, comida: 0 };
   S.cfg = cf ? { ...base, ...cf.data } : base;
   S.cfgReady = true;
   render();
@@ -162,7 +162,7 @@ async function onSession(session) {
     started = false;
     S.hogarId = null;
     S.me = null;
-    S.cfg = { alquiler: 798, desde: '2026-12', pf: 50, pcol: 10, pmet: 10, pli: 30 };
+    S.cfg = { alquiler: 798, desde: '2026-12', pf: 50, pcol: 10, pmet: 10, pli: 30, comida: 0 };
     if (channel) {
       sb.removeChannel(channel);
       channel = null;

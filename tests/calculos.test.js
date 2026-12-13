@@ -265,3 +265,32 @@ test('objetivos: colchón total (including legacy types) and metas', () => {
   );
   assert.equal(o2.sinMeta, 200);
 });
+
+test('calc: what each one puts in the common account (rent + common fixed + debts + food estimate)', () => {
+  const nom = (persona, importe) => ({ persona, tipo: 'Nómina', importe, fecha: '2026-03-01' });
+  const e = estado({
+    cfg: { ...cfgBase, comida: 350 },
+    ing: [nom('Ana', 3000), nom('Pablo', 1000)],
+    gas: [
+      // water every 2 months: counts as a steady 40 a month, not 80 every other month
+      { recurrente: true, cada: 2, fecha: '2026-01-10', importe: 80, deQuien: 'Común', tipo: 'Fijo', categoria: 'Casa' },
+      // a common debt: counted once (not again as a fixed cost)
+      { recurrente: true, fecha: '2026-01-10', importe: 40, deQuien: 'Común', tipo: 'Fijo', categoria: 'Deudas' },
+      // real supermarket spend is replaced by the estimate, never stacked on top of it
+      { fecha: '2026-03-05', importe: 200, deQuien: 'Común', tipo: 'Fijo', categoria: 'Supermercado' },
+      // personal expense: not part of the common account
+      { fecha: '2026-03-06', importe: 60, deQuien: 'Ana', tipo: 'Personal', categoria: 'Ocio' },
+    ],
+  });
+  const r = C.calc(e, P, '2026-03');
+  near(r.comida, 350);
+  near(r.p.Ana.aComida, 262.5);
+  near(r.p.Pablo.aComida, 87.5);
+  near(r.p.Ana.aFijos, 30);
+  near(r.p.Ana.aDeu, 30);
+  near(r.p.Ana.meter, 1072.5); // 750 rent + 30 water + 30 debt + 262.5 food
+  near(r.p.Pablo.meter, 357.5);
+  // with no estimate, the real supermarket spend counts again
+  const r0 = C.calc({ ...e, cfg: { ...cfgBase } }, P, '2026-03');
+  near(r0.p.Pablo.meter, 250 + 10 + 10 + 50);
+});

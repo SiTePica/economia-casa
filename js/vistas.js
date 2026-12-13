@@ -29,6 +29,15 @@ function planRow(color, label, pct, plan, real, kind) {
         : `Apartado ${esc(eur(real))} · objetivo cumplido`;
   return `<div class="row"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(plan))}<small class="pct"> · ${esc(pct)}%</small></em></div><div class="meter"><i style="width:${plan > 0 ? Math.min(100, (real / plan) * 100) : 0}%;background:${over ? 'var(--coral)' : color}"></i></div><div class="rs ${over ? 'over' : ''}">${info}</div></div>`;
 }
+// Two big numbers: how much to put in the accounts this month, and how much is left to spend.
+function heroPersona(x, pl) {
+  const c = S.cfg;
+  if (!x.nom) return '';
+  const meter = r2(x.meter + pl(c.pcol) + pl(c.pmet)),
+    lib = r2(pl(c.pli) + x.otros),
+    queda = r2(lib - x.libre);
+  return `<div class="hero2"><div><small>Tienes que meter este mes</small><b>${esc(eur(meter))}</b><span class="rs">común + colchón + metas</span></div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">de tu libre (${esc(eur(lib))})</span></div></div>`;
+}
 function personCard(p, x) {
   const c = S.cfg,
     ing = x.ing || 1,
@@ -36,6 +45,7 @@ function personCard(p, x) {
     pl = (pc) => r2((x.nom * num(pc)) / 100);
   return `<section class="card ${mh(p)}"><div class="head"><div class="who"><i class="dot" style="background:${COL[p]}"></i><h2>${p}</h2></div><span class="chip ${x.bad ? 'bad' : ''}">${esc(x.est)}</span></div>
   <div class="inc">Nómina del mes<b>${esc(eur(x.nom))}</b>${x.otros ? `<span class="rs">+ ${esc(eur(x.otros))} de otros ingresos, que van enteros a tu libre</span>` : ''}</div>
+  ${heroPersona(x, pl)}
   <div class="split" aria-hidden="true"><i style="width:${w(x.fijo)}%;background:var(--fijo)"></i><i style="width:${w(x.deuP + x.deuC)}%;background:var(--deu)"></i><i style="width:${w(x.ahCol)}%;background:var(--aho)"></i><i style="width:${w(x.ahMet)}%;background:var(--met)"></i><i style="width:${w(x.pers + x.ocio)}%;background:var(--ocio)"></i><i style="width:${w(x.ahP)}%;background:var(--ahp)"></i><i style="width:${w(x.ahI)}%;background:var(--inv)"></i></div>
   ${x.nom ? '' : '<p class="empty" style="margin:0 0 12px">Apunta la nómina en + Ingreso (tipo Nómina) para ver tu reparto.</p>'}
   <div class="side" role="group" aria-label="Ver">${[
@@ -65,13 +75,27 @@ function tile(color, title, real, plan, kind, extra = '') {
   return `<div class="tile"><div class="ring" style="--p:${Math.min(100, Math.max(0, p))};--c:${over ? 'var(--coral)' : color}"><span>${p}%</span></div><div class="tx"><div class="tt"><i class="sq" style="background:${color}"></i>${title}</div><b class="${over ? 'over' : ''}">${esc(eur(real))}</b><div class="rs ${over ? 'over' : ''}">${info}</div>${extra}</div></div>`;
 }
 function panelComun(x, pl) {
-  const c = S.cfg;
+  const c = S.cfg,
+    gastado = r2(x.fijo + x.deuC),
+    pc = x.meter > 0 ? Math.round((gastado / x.meter) * 100) : 0,
+    col = pl(c.pcol),
+    met = pl(c.pmet),
+    parts = [
+      ['Alquiler', x.alq],
+      ['Fijos', x.aFijos],
+      ['Deudas conjuntas', x.aDeu],
+      ['Comida', x.aComida],
+    ].filter(([, v]) => v > 0.004),
+    fila = (color, nombre, plan, hecho) =>
+      `<div><span><i class="sq" style="background:${color}"></i>${nombre}</span><em>${hecho != null && plan > 0 && hecho >= plan - 0.005 ? '<span class="okc">✓</span> ' : ''}${esc(eur(plan))}</em></div>`;
   return `<div class="tiles">
-  ${tile('var(--fijo)', 'Cuenta común', r2(x.fijo + x.deuC), pl(c.pf), 'gasto', `<div class="rs">Incluye ${esc(eur(x.alq))} de alquiler${x.deuC ? ' y ' + esc(eur(x.deuC)) + ' de deudas conjuntas' : ''}</div>`)}
-  ${tile('var(--aho)', 'Colchón', x.ahCol, pl(c.pcol), 'ahorro')}
-  ${tile('var(--met)', 'Metas', x.ahMet, pl(c.pmet), 'ahorro')}
+  <div class="tile"><div class="ring" style="--p:${Math.min(100, Math.max(0, pc))};--c:var(--fijo)"><span>${pc}%</span></div><div class="tx"><div class="tt"><i class="sq" style="background:var(--fijo)"></i>Cuenta común</div><b>${esc(eur(x.meter))}</b><div class="rs">Es lo que tienes que meter este mes. Ya se ha gastado ${esc(eur(gastado))}.</div><div class="rs">${parts.map(([n, v]) => esc(n) + ' ' + esc(eur(v))).join(' · ')}</div></div></div>
+  ${tile('var(--aho)', 'Colchón', x.ahCol, col, 'ahorro')}
+  ${tile('var(--met)', 'Metas', x.ahMet, met, 'ahorro')}
   </div>
-  <div class="kv" style="margin-top:12px"><div><span><i class="sq" style="background:var(--deu)"></i>Deudas conjuntas (tu parte)</span><em>${esc(eur(x.deuC))}</em></div></div>`;
+  <h3 class="sub">Para meter este mes</h3>
+  <div class="kv" style="margin-top:6px">${fila('var(--fijo)', 'Cuenta común', x.meter)}${fila('var(--aho)', 'Colchón', col, x.ahCol)}${fila('var(--met)', 'Metas', met, x.ahMet)}<div style="font-weight:700"><span>Total</span><em>${esc(eur(r2(x.meter + col + met)))}</em></div></div>
+  ${x.meter > pl(c.pf) + 0.004 ? `<p class="rs over">Es más del ${esc(String(c.pf))} % de tu nómina (${esc(eur(pl(c.pf)))}): te pasas ${esc(eur(r2(x.meter - pl(c.pf))))}.</p>` : ''}`;
 }
 function panelPersonal(x, pl) {
   const c = S.cfg,
@@ -79,7 +103,7 @@ function panelPersonal(x, pl) {
     bar = (color, label, v) =>
       `<div class="mini"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(v))}</em></div><div class="meter"><i style="width:${lib > 0 ? Math.min(100, (v / lib) * 100) : 0}%;background:${color}"></i></div></div>`;
   return `<div class="tiles">
-  ${tile('var(--ocio)', 'Libre', x.libre, lib, 'gasto')}
+  <div class="tile"><div class="tx" style="width:100%"><div class="tt"><i class="sq" style="background:var(--ocio)"></i>Libre</div><div class="rs">Llevas gastado ${esc(eur(x.libre))} de ${esc(eur(lib))}${x.libre > lib ? ' · te has pasado ' + esc(eur(r2(x.libre - lib))) : ''}.</div><div class="meter" style="margin-top:8px"><i style="width:${lib > 0 ? Math.min(100, (x.libre / lib) * 100) : 0}%;background:${x.libre > lib ? 'var(--coral)' : 'var(--ocio)'}"></i></div></div></div>
   </div>
   <h3 class="sub">En qué se va tu libre</h3>
   ${bar('var(--ocio)', 'Gastos personales y ocio', x.pers + x.ocio)}
@@ -87,7 +111,7 @@ function panelPersonal(x, pl) {
   ${bar('var(--inv)', 'Inversión', x.ahI)}
   ${bar('var(--deu)', 'Deudas personales', x.deuP)}
   ${x.hucP + x.hucC ? bar('var(--fijo)', 'Huchas (seguro, mantenimiento…)', x.hucP + x.hucC) : ''}
-  <p class="rs">Tu libre es tu ${esc(String(c.pli))}% de la nómina (lo que queda después de la cuenta común, el colchón y las metas)${x.otros ? ', más ' + esc(eur(x.otros)) + ' de otros ingresos' : ''}. De ahí salen tus gastos, tu ahorro personal, tu inversión y tus deudas.</p>`;
+  <p class="rs">Tu libre: el ${esc(String(c.pli))} % de la nómina${x.otros ? ' + ' + esc(eur(x.otros)) + ' de otros ingresos' : ''}. De ahí sale lo personal, el ahorro personal, la inversión, tus deudas y tus huchas.</p>`;
 }
 
 const viewsList = () => [
@@ -125,7 +149,8 @@ function renderResumen(r) {
   <div><span>Reparto de comunes</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + pct(r.sh[p]) + '</span>').join('')}</em></div>
   ${r.sh.modo === 'falta' ? '<p class="rs" style="margin:-4px 0 6px">A medias hasta que estén las dos nóminas del mes.</p>' : ''}
   <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent ? (r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.rent * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.rent / 2)) + ' cada uno</span>') : ''}</em></div>
-  <div><span>A la cuenta común (fijos)</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + esc(eur(r2((r.p[p].nom * num(S.cfg.pf)) / 100))) + '</span>').join('')}</em></div>
+  <div><span>A la cuenta común (lo que toca meter)</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + esc(eur(r.p[p].meter)) + '</span>').join('')}</em></div>
+  ${r.comida ? `<div><span>Comida estimada al mes</span><em><span class="ln">${esc(eur(r.comida))}</span></em></div>` : ''}
   ${r.deuComun ? `<div><span>Deudas conjuntas al mes</span><em><span class="ln">${esc(eur(r.deuComun))}</span>${r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.deuComun * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.deuComun / 2)) + ' cada uno</span>'}</em></div>` : ''}
   </div>
   ${(() => {
@@ -324,6 +349,8 @@ function renderAju() {
   <label class="field"><span>Importe al mes (€)</span><input class="in" id="c-alquiler" inputmode="decimal" value="${esc(inp(c.alquiler))}"></label>
   <label class="field"><span>Se cuenta desde</span><input class="in" id="c-desde" type="month" value="${esc(c.desde)}"></label></section>
   <section class="card"><h2>Gastos comunes</h2><p class="rs">Cómo os repartís el alquiler, los gastos comunes y las deudas conjuntas.</p>
+  <label class="field"><span>Comida al mes entre los dos (€, estimado)</span><input class="in" id="c-comida" inputmode="decimal" value="${esc(inp(c.comida || ''))}" placeholder="Por ejemplo, 350"></label>
+  <p class="rs">Se suma a lo que tenéis que meter en la cuenta común. Sustituye a los gastos de Supermercado que apuntéis: no se cuentan dos veces.</p>
   ${seg('reparto', ['Según la nómina', 'A medias'], c.reparto === 'mitad' ? 'A medias' : 'Según la nómina')}
   <p class="rs" id="c-rep">${repMsg()}</p></section>
   <section class="card"><h2>Reparto de la nómina</h2><p class="rs">Porcentaje de la nómina de cada uno para cada apartado. Tienen que sumar 100%.</p><div class="two">

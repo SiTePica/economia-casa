@@ -1186,3 +1186,4 @@ main {
 
 .aviso{margin:0 0 14px;padding:11px 14px;border-radius:14px;background:#fbe3e0;color:#8a2f25;font-size:.92rem;line-height:1.45}
 .aviso b{display:block;margin-bottom:2px}
+.month b .rango{display:block;font:500 12px Inter,sans-serif;opacity:.8;margin-top:1px}

@@ -50,21 +50,48 @@
       [yb, mb] = b.split('-').map(Number);
     return (yb - ya) * 12 + (mb - ma);
   };
-  const inM = (x, m) => String(x.fecha || '').slice(0, 7) === m;
+  // Billing periods. With cobro on day D (D > 1) a "month" runs from day D to day D-1 of the next month and is named
+  // after the month it starts in: 10 Dec to 9 Jan is "2026-12". With D = 1 (the default) it is the calendar month.
+  let DIA = 1;
+  const setDia = (d) => {
+    const n = parseInt(d, 10);
+    DIA = n >= 1 && n <= 28 ? n : 1;
+  };
+  const periodo = (fecha) => {
+    const f = String(fecha || ''),
+      m = f.slice(0, 7);
+    if (m.length < 7) return '';
+    return DIA > 1 && (parseInt(f.slice(8, 10), 10) || 1) < DIA ? shift(m, -1) : m;
+  };
+  // First day of period m, and its last day ('YYYY-MM-DD').
+  const inicioPeriodo = (m) => `${m}-${pad(DIA)}`;
+  const finPeriodo = (m) => {
+    if (DIA === 1) {
+      const [y, mo] = m.split('-').map(Number);
+      return `${m}-${pad(new Date(y, mo, 0).getDate())}`;
+    }
+    return `${shift(m, 1)}-${pad(DIA - 1)}`;
+  };
+  // Position of a day of the month inside its period (0 = first day), to order and compare charge days.
+  const posDia = (d) => (d >= DIA ? d - DIA : d + 31 - DIA);
+  const inM = (x, m) => periodo(x.fecha) === m;
+  // The last period of a recurring expense: `hasta` is the month of its last charge, which can fall in the
+  // period before when the charge day is earlier than the day of cobro.
+  const hastaPer = (x) => (x.hasta ? periodo(`${x.hasta}-${pad(diaCobro(x))}`) : '');
 
   // Recurring expenses: every `cada` months from the month of `fecha`, until `hasta` (inclusive).
   const cadaN = (x) => Math.max(1, Math.round(num(x.cada)) || 1);
   const active = (x, m) => {
     if (!x.recurrente) return inM(x, m);
-    const d = String(x.fecha || '').slice(0, 7);
-    return d !== '' && d <= m && (!x.hasta || m <= x.hasta) && mdiff(d, m) % cadaN(x) === 0;
+    const d = periodo(x.fecha);
+    return d !== '' && d <= m && (!x.hasta || m <= hastaPer(x)) && mdiff(d, m) % cadaN(x) === 0;
   };
   const proximo = (x, from) => {
-    const d = String(x.fecha || '').slice(0, 7),
+    const d = periodo(x.fecha),
       n = cadaN(x);
     if (!d) return '';
     const m = d < from ? shift(d, Math.ceil(mdiff(d, from) / n) * n) : d;
-    if (x.hasta && m > x.hasta) return '';
+    if (x.hasta && m > hastaPer(x)) return '';
     return m;
   };
 
@@ -148,7 +175,7 @@
         ap += aporteHucha(h, mm);
         mm = shift(mm, 1);
       }
-    const pagado = sum(estado.gas.filter((x) => x.hucha === h.id && String(x.fecha).slice(0, 7) <= m));
+    const pagado = sum(estado.gas.filter((x) => x.hucha === h.id && periodo(x.fecha) <= m));
     let prox = h.vence || '';
     while (prox && prox < m) prox = shift(prox, n);
     const saldo = r2(ap - pagado),
@@ -175,7 +202,7 @@
       .replace(/\s+/g, ' ')
       .trim();
   function duplicado(gastos, nuevo, idEditado) {
-    const mes = String(nuevo.fecha || '').slice(0, 7);
+    const mes = periodo(nuevo.fecha);
     if (!mes || !limpio(nuevo.concepto)) return null;
     return (
       gastos.find(
@@ -211,6 +238,7 @@
     return Math.min(31, Math.max(1, d || parseInt(String(x.fecha).slice(8, 10), 10) || 1));
   };
   function proximosPagos(estado, m) {
+    setDia(estado.cfg.diaCobro);
     const c = estado.cfg,
       out = [],
       rent = m >= c.desde ? num(c.alquiler) : 0;
@@ -229,7 +257,8 @@
       if (e.prox === m && num(h.importe) > 0)
         out.push({ dia: 0, nombre: h.nombre + ' (hucha)', importe: num(h.importe), quien: h.deQuien });
     }
-    out.sort((a, b) => (a.dia || 99) - (b.dia || 99) || b.importe - a.importe);
+    for (const o of out) o.pos = o.dia ? posDia(o.dia) : 99;
+    out.sort((a, b) => a.pos - b.pos || b.importe - a.importe);
     let acum = 0;
     for (const o of out) {
       if (o.quien === 'Común') acum += o.importe;
@@ -241,14 +270,25 @@
   // The month `m` for both people: where each salary goes and the household totals.
   // `hoy` ('YYYY-MM-DD', optional): in the current month, expenses whose day has not arrived yet are not counted.
   function calc(estado, P, m, hoy) {
+    setDia(estado.cfg.diaCobro);
     const c = estado.cfg,
       rent = m >= c.desde ? num(c.alquiler) : 0;
     let r_porVencer = 0;
-    const venc = (x) => !hoy || m !== hoy.slice(0, 7) || diaCobro(x) <= parseInt(hoy.slice(8, 10), 10);
+    // In the current period, something dated or charged after today is not counted yet.
+    const venc = (x) =>
+      !hoy ||
+      m !== periodo(hoy) ||
+      (x.recurrente
+        ? posDia(diaCobro(x)) <= posDia(parseInt(hoy.slice(8, 10), 10))
+        : String(x.fecha || '') <= hoy);
     const G = estado.gas.filter((x) => active(x, m) && !x.hucha && venc(x));
     r_porVencer = sum(estado.gas.filter((x) => active(x, m) && !x.hucha && !venc(x)));
+    // The rent counts as pending until its day arrives, like any other payment of the period.
+    if (rent && hoy && m === periodo(hoy) && posDia(parseInt(c.diaAlquiler, 10) || 1) > posDia(parseInt(hoy.slice(8, 10), 10)))
+      r_porVencer += rent;
     const I = estado.ing.filter((x) => inM(x, m));
-    const A = estado.aho.filter((x) => inM(x, m));
+    // Savings are a record of the month they were put aside in (the form asks for «Mes»), not of the billing period.
+    const A = estado.aho.filter((x) => String(x.fecha || '').slice(0, 7) === m);
     const H = estado.huc.map((h) => ({ h, c: aporteHucha(h, m) })).filter((x) => x.c > 0);
     const extra = sum(I.filter((x) => x.persona === 'Extra'));
     const sh = shares(I, c, P);
@@ -264,8 +304,8 @@
     const aporte = (x) => {
       if (x.hucha || (comidaEst > 0 && x.categoria === 'Supermercado')) return 0;
       if (!x.recurrente) return inM(x, m) ? num(x.importe) : 0;
-      const d = String(x.fecha || '').slice(0, 7);
-      return d !== '' && d <= m && (!x.hasta || m <= x.hasta) ? num(x.importe) / cadaN(x) : 0;
+      const d = periodo(x.fecha);
+      return d !== '' && d <= m && (!x.hasta || m <= hastaPer(x)) ? num(x.importe) / cadaN(x) : 0;
     };
     for (const p of P) {
       const part = (x) => (x.deQuien === p ? num(x.importe) : x.deQuien === 'Común' ? num(x.importe) * sh[p] : 0);
@@ -321,7 +361,11 @@
       const compro = r2(ahP + ahI + deuP + hucP + hucC),
         gasto = r2(pers + ocio),
         paraGastar = r2(libPres - compro),
-        queda = r2(paraGastar - gasto);
+        // Own payments of this period that have not been charged yet (their day has not arrived): the money is
+        // already spoken for, so it is taken off what is left to spend.
+        pend = r2(sum(estado.gas.filter((x) => active(x, m) && !x.hucha && !venc(x) && x.deQuien === p && (x.categoria === 'Deudas' || x.tipo === 'Personal' || x.tipo === 'Ocio')))),
+        quedaAntes = r2(paraGastar - gasto),
+        queda = r2(quedaAntes - pend);
       const sobraRaw = ing - fijo - deuP - deuC - pers - ocio - ahCol - ahMet - ahP - ahI - hucP - hucC,
         sobra = r2(sobraRaw);
       let est = 'Bien',
@@ -330,8 +374,11 @@
       else if (base > nom) {
         est = 'La común pide más que tu nómina';
         bad = true;
-      } else if (r2(pers + ocio) > r2(libPres - compro)) {
+      } else if (quedaAntes < 0) {
         est = 'Te has pasado de lo que tenías para gastar';
+        bad = true;
+      } else if (queda < 0) {
+        est = 'Con lo que falta por pagar no llega';
         bad = true;
       } else if (r2(ahCol) < colObj) {
         est = 'Falta para el colchón';
@@ -361,6 +408,8 @@
         compro,
         gasto,
         paraGastar,
+        pend,
+        quedaAntes,
         queda,
         aFijos: r2(aFijos),
         aDeu: r2(aDeu),
@@ -429,6 +478,12 @@
     cuotaHucha,
     aporteHucha,
     diaCobro,
+    hastaPer,
+    setDia,
+    periodo,
+    inicioPeriodo,
+    finPeriodo,
+    posDia,
     estadoHucha,
     duplicado,
     proximosPagos,

@@ -1,8 +1,16 @@
 // Screens: header, Resumen, Movimientos, Ahorros, Recurrentes and Ajustes.
 // Classic script: shares the page's global scope with the other js/ files (see index.html for load order).
+// "10 dic – 9 ene" under the month name when billing periods do not start on the 1st.
+const rangoPeriodo = () => {
+  const i = Calculos.inicioPeriodo(S.mes),
+    f = Calculos.finPeriodo(S.mes);
+  if (i.slice(8) === '01') return '';
+  const t = (d) => new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
+  return `<small class="rango">${esc(t(i))} – ${esc(t(f))}</small>`;
+};
 function renderHead(r) {
-  $('#mlabel').textContent = mLabel(S.mes);
-  $('#hoy').hidden = S.mes === today.slice(0, 7);
+  $('#mlabel').innerHTML = esc(mLabel(S.mes)) + rangoPeriodo();
+  $('#hoy').hidden = S.mes === curMes();
   $('#hbig').textContent = eur(P.reduce((s, p) => s + r.p[p].queda, 0));
   $('#hsub').innerHTML =
     `<span>Entra ${esc(eur(r.entra))}</span><span>Sale ${esc(eur(r.sale))}</span><span>Ahorrado ${esc(eur(r2(r.colchon + r.metas)))}</span>${r.porVencer ? `<span>Por pagar ${esc(eur(r.porVencer))}</span>` : ''}`;
@@ -29,11 +37,12 @@ function planRow(color, label, pct, plan, real, kind) {
         : `Apartado ${esc(eur(real))} · objetivo cumplido`;
   return `<div class="row"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(plan))}<small class="pct"> · ${esc(pct)}%</small></em></div><div class="meter"><i style="width:${plan > 0 ? Math.min(100, (real / plan) * 100) : 0}%;background:${over ? 'var(--coral)' : color}"></i></div><div class="rs ${over ? 'over' : ''}">${info}</div></div>`;
 }
-// Days left in the viewed month (today included), only when it is the current month.
+// Days left in the viewed period (today included), only when it is the current one.
 const diasRestantes = () => {
-  if (S.mes !== today.slice(0, 7)) return 0;
-  const [y, m, d] = today.split('-').map(Number);
-  return new Date(y, m, 0).getDate() - d + 1;
+  if (S.mes !== curMes()) return 0;
+  const fin = new Date(Calculos.finPeriodo(S.mes) + 'T12:00'),
+    hoy = new Date(today + 'T12:00');
+  return Math.max(0, Math.round((fin - hoy) / 86400000) + 1);
 };
 // Two big numbers: how much to put in the accounts this month, and how much is left to spend.
 const ritmo = (queda) => {
@@ -52,7 +61,7 @@ function heroPersona(x, pl) {
     x.metido != null
       ? `<small>Te falta por meter</small><b class="${falta > 0.004 ? '' : 'okc'}">${esc(eur(falta))}</b><span class="rs">${falta > 0.004 ? 'colchón y metas · ' : ''}ya has metido ${esc(eur(x.metido))} en la común</span>`
       : `<small>Tienes que meter este mes</small><b>${esc(eur(meter))}</b><span class="rs">común + colchón + metas</span>`;
-  return `<div class="hero2"><div>${izq}</div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">${esc(ritmo(queda))}</span></div></div>`;
+  return `<div class="hero2"><div>${izq}</div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">${esc(ritmo(queda))}</span>${x.pend > 0.004 ? `<span class="rs">Ya descontados ${esc(eur(x.pend))} de pagos tuyos que aún no se han cobrado</span>` : ''}</div></div>`;
 }
 function personCard(p, x) {
   const c = S.cfg,
@@ -126,7 +135,7 @@ function panelPersonal(x, pl) {
       ['var(--fijo)', 'Huchas (seguro, mantenimiento…)', x.hucP + x.hucC],
     ].filter(([, , v]) => v > 0.004);
   return `<div class="tiles">
-  <div class="tile"><div class="tx" style="width:100%"><div class="tt"><i class="sq" style="background:var(--ocio)"></i>Para gastar</div><div class="rs">Llevas gastado ${esc(eur(x.gasto))} de ${esc(eur(pg))}${x.gasto > pg ? ' · te has pasado ' + esc(eur(r2(x.gasto - pg))) : ''}.</div><div class="meter" style="margin-top:8px"><i style="width:${pg > 0 ? Math.min(100, (x.gasto / pg) * 100) : 100}%;background:${x.gasto > pg ? 'var(--coral)' : 'var(--ocio)'}"></i></div></div></div>
+  <div class="tile"><div class="tx" style="width:100%"><div class="tt"><i class="sq" style="background:var(--ocio)"></i>Para gastar</div><div class="rs">Llevas gastado ${esc(eur(x.gasto))} de ${esc(eur(pg))}${x.gasto > pg ? ' · te has pasado ' + esc(eur(r2(x.gasto - pg))) : ''}.${x.pend > 0.004 ? ' Y aún tienes por pagar ' + esc(eur(x.pend)) + ' de tus pagos programados.' : ''}</div><div class="meter" style="margin-top:8px"><i style="width:${pg > 0 ? Math.min(100, (x.gasto / pg) * 100) : 100}%;background:${x.gasto > pg ? 'var(--coral)' : 'var(--ocio)'}"></i></div></div></div>
   </div>
   <h3 class="sub">Ya comprometido de tu libre</h3>
   <div class="kv" style="margin-top:6px">${filas.map(([col, n, v]) => fila(col, n, v)).join('') || '<p class="rs">Nada comprometido este mes.</p>'}<div style="font-weight:700"><span>Total comprometido</span><em>${esc(eur(x.compro))}</em></div></div>
@@ -141,8 +150,9 @@ const viewsList = () => [
 // Card with the payments of the month (rent, recurring expenses, huchas due) and what the common account must hold.
 function proximosHTML() {
   const l = proximosPagos(S.mes),
-    hoyD = S.mes === today.slice(0, 7) ? parseInt(today.slice(8, 10), 10) : 0,
-    pasado = (o) => hoyD > 0 && o.dia > 0 && o.dia <= hoyD;
+    hoyD = S.mes === curMes() ? parseInt(today.slice(8, 10), 10) : 0,
+    hoyPos = hoyD > 0 ? Calculos.posDia(hoyD) : -1,
+    pasado = (o) => hoyPos >= 0 && o.dia > 0 && o.pos <= hoyPos;
   if (!l.length) return '';
   const pend = l.filter((o) => !pasado(o)),
     pendTot = r2(pend.reduce((t, o) => t + o.importe, 0)),
@@ -187,9 +197,14 @@ function renderResumen(r) {
   const prev = (() => {
     const m0 = shift(S.mes, -1);
     let hoy0;
-    if (S.mes === today.slice(0, 7)) {
-      const [y, mo] = m0.split('-').map(Number);
-      hoy0 = `${m0}-${pad(Math.min(parseInt(today.slice(8, 10), 10), new Date(y, mo, 0).getDate()))}`;
+    if (S.mes === curMes()) {
+      // same point of the previous period: as many days after its start as today is after the start of this one
+      const dias = Math.round((new Date(today + 'T12:00') - new Date(Calculos.inicioPeriodo(S.mes) + 'T12:00')) / 86400000),
+        f = new Date(Calculos.inicioPeriodo(m0) + 'T12:00');
+      f.setDate(f.getDate() + dias);
+      const iso = `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}`,
+        fin = Calculos.finPeriodo(m0);
+      hoy0 = iso > fin ? fin : iso;
     }
     const r0 = Calculos.calc(S, P, m0, hoy0);
     if (!(r0.entra > 0 || r0.sale > 0)) return null;
@@ -269,7 +284,7 @@ function renderResumen(r) {
     return comida + `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas${plan - meta > 0.005 ? ', menos ' + esc(eur(r2(plan - meta))) + ' que se quedan en la común' : ''}.</p></div>${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
   })()}
   </section>
-  <div class="col2"><section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap;text-align:right">${esc(eur(v))}${flecha(k, v)}</em></div>`).join('')}</div>${prev ? `<p class="rs">Las flechas comparan con el mes anterior${S.mes === today.slice(0, 7) ? ' hasta el mismo día' : ''}.</p>` : ''}` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
+  <div class="col2"><section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap;text-align:right">${esc(eur(v))}${flecha(k, v)}</em></div>`).join('')}</div>${prev ? `<p class="rs">Las flechas comparan con el mes anterior${S.mes === curMes() ? ' hasta el mismo día' : ''}.</p>` : ''}` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
   ${proximosHTML()}${evolucionHTML()}</div></div></div>`;
 }
 
@@ -316,7 +331,7 @@ const hay = (k, x) =>
       k === 'aho' ? aName(x.tipo) : '',
       inp(x.importe),
       eur(x.importe),
-      x.fecha ? mShort(String(x.fecha).slice(0, 7)) : '',
+      x.fecha ? mShort(Calculos.periodo(x.fecha)) : '',
       k === 'gas' ? 'gasto' : k === 'ing' ? 'ingreso' : 'ahorro',
     ].join(' '),
   );
@@ -404,7 +419,7 @@ function renderAho() {
     <button class="card goal add" data-new="met"><div class="head"><h2>+ Nueva meta</h2></div><div class="rs">Casa, viaje, coche… con el dinero que queréis juntar.</div></button>
   </div>${o.sinMeta ? `<p class="rs">Hay ${esc(eur(o.sinMeta))} en Metas sin asignar a ninguna meta. Toca esos ahorros en la lista de abajo para elegir a cuál van.</p>` : ''}`;
   return `${objetivosHTML}<div class="grid" style="margin-top:16px"><section class="card"><h2>Acumulado</h2><div class="inc" style="margin:4px 0 6px">Ahorros totales<b>${esc(eur(sum(all.filter((x) => isConj(x.tipo)))))}</b></div><p class="rs">Colchón y metas desde el principio${(() => {
-    const hs = r2(S.huc.reduce((t, h) => t + Math.max(0, estadoHucha(h, today.slice(0, 7)).saldo), 0));
+    const hs = r2(S.huc.reduce((t, h) => t + Math.max(0, estadoHucha(h, curMes()).saldo), 0));
     return hs ? ` · además, ${esc(eur(hs))} reservados en huchas` : '';
   })()}. </p><div class="cat">${rows.map(([n, v, c]) => `<div class="r" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) max-content"><span>${esc(n)}</span><b style="width:${(v / mx) * 100}%;background:${c}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div></section>
   <section class="card"><h2>Colchón y metas aportado</h2><div class="kv">${P.map((p) => `<div><span>${p}</span><em>${esc(eur(sum(all.filter((x) => isConj(x.tipo) && x.quien === p))))}</em></div>`).join('')}</div></section>
@@ -413,16 +428,16 @@ function renderAho() {
 }
 
 function renderDeu() {
-  const cur = today.slice(0, 7),
+  const cur = curMes(),
     R = S.gas.filter((x) => x.recurrente);
   const plazos = R.filter((x) => x.hasta).sort((a, b) => String(a.hasta).localeCompare(String(b.hasta))),
     sinfin = R.filter((x) => !x.hasta);
   const pers = plazos.filter((x) => x.deQuien !== 'Común'),
     conj = plazos.filter((x) => x.deQuien === 'Común');
   const card = (x) => {
-    const ini = String(x.fecha).slice(0, 7),
+    const ini = Calculos.periodo(x.fecha),
       n = cadaN(x),
-      tot = Math.floor(mdiff(ini, x.hasta) / n) + 1,
+      tot = Math.floor(mdiff(ini, Calculos.hastaPer(x)) / n) + 1,
       pag = Math.max(0, Math.min(tot, mdiff(ini, cur) < 0 ? 0 : Math.floor(mdiff(ini, cur) / n) + 1)),
       done = pag >= tot,
       pend = r2((tot - pag) * num(x.importe));
@@ -448,6 +463,12 @@ function renderDeu() {
   <h3 class="sec">Sin fecha de fin</h3><div class="list">${sinfin.map((x) => itemRow('gas', x)).join('') || '<p class="empty">Ninguno. Para Spotify, Claude, Twitch o el gimnasio: + Recurrente y marca Todos los meses.</p>'}</div>`;
 }
 
+const perMsg = () => {
+  const i = Calculos.inicioPeriodo(S.mes);
+  if (i.slice(8) === '01') return 'Ahora cada mes va del 1 al último día, como el calendario.';
+  const t = (d) => new Date(d + 'T12:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+  return `Ahora ${mLabel(S.mes).toLowerCase()} va del ${t(i)} al ${t(Calculos.finPeriodo(S.mes))}.`;
+};
 const pctMsg = () => {
   const t = r2(num(S.cfg.pcol) + num(S.cfg.pmet));
   return `Colchón y metas: el ${String(t).replace('.', ',')} % de la nómina de cada mes. Lo demás de la nómina, tras la cuenta común, es libre.`;
@@ -465,6 +486,9 @@ function renderAju() {
   <label class="field"><span>Importe al mes (€)</span><input class="in" id="c-alquiler" inputmode="decimal" value="${esc(inp(c.alquiler))}"></label>
   <label class="field"><span>Día del mes en que se paga</span><input class="in" id="c-diaAlquiler" inputmode="numeric" value="${esc(inp(c.diaAlquiler || 1))}"></label>
   <label class="field"><span>Se cuenta desde</span><input class="in" id="c-desde" type="month" value="${esc(c.desde)}"></label></section>
+  <section class="card"><h2>Mes de cobro</h2><p class="rs">Si cobráis el día 10, cada mes va del 10 al 9 del siguiente y se llama como el mes en que empieza. Si cobráis a primeros de mes, dejad 1. Cuando cambie el día de cobro, lo cambiáis aquí.</p>
+  <label class="field"><span>Día del mes en que cobráis (1 a 28)</span><input class="in" id="c-diaCobro" inputmode="numeric" value="${esc(inp(c.diaCobro || 1))}"></label>
+  <p class="rs" id="c-per">${esc(perMsg())}</p></section>
   <section class="card"><h2>Gastos comunes</h2><p class="rs">Cómo os repartís el alquiler, los gastos comunes y las deudas conjuntas.</p>
   <label class="field"><span>Comida al mes entre los dos (€, estimado)</span><input class="in" id="c-comida" inputmode="decimal" value="${esc(inp(c.comida || ''))}" placeholder="Por ejemplo, 350"></label>
   <p class="rs">Se suma a lo que tenéis que meter en la cuenta común. Sustituye a los gastos de Supermercado que apuntéis: no se cuentan dos veces.</p>

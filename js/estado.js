@@ -6,7 +6,7 @@ const { pad, num, esNumero, r2, sum, sumCuotas, shift, mdiff, inM, cadaN, active
 const calc = (m) => Calculos.calc(S, P, m, today);
 const objetivos = () => Calculos.objetivos(S);
 const proximosPagos = (m) => Calculos.proximosPagos(S, m);
-const estimar = (aportes, faltan) => Calculos.estimar(aportes, faltan, today.slice(0, 7));
+const estimar = (aportes, faltan) => Calculos.estimar(aportes, faltan, curMes());
 const duplicado = (nuevo, id) => Calculos.duplicado(S.gas, nuevo, id);
 const estadoHucha = (h, m) => Calculos.estadoHucha(S, h, m);
 
@@ -101,6 +101,8 @@ const TPL = [
 ];
 const now = new Date();
 const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+// The current billing period ('YYYY-MM'); it depends on the day of cobro chosen in Ajustes.
+const curMes = () => Calculos.periodo(today);
 let VIEW0 = '',
   SIDE0 = 'comun';
 try {
@@ -117,9 +119,9 @@ const S = {
   met: [],
   huc: [],
   pag: {},
-  cfg: { alquiler: 798, desde: '2026-12', pf: 50, pcol: 10, pmet: 10, pli: 30, comida: 0 },
+  cfg: { alquiler: 798, desde: '2026-12', pf: 50, pcol: 10, pmet: 10, pli: 30, comida: 0, diaCobro: 1 },
   cfgReady: false,
-  mes: today.slice(0, 7),
+  mes: curMes(),
   tab: 'resumen',
   fil: 'Todos',
   q: '',

@@ -37,7 +37,7 @@ async function del(kind, id) {
 
 const seg = (name, opts, val) =>
   `<div class="seg" role="radiogroup">${opts.map((o) => `<label><input type="radio" name="${name}" value="${esc(o)}" ${o === val ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`;
-const defDate = () => (today.slice(0, 7) === S.mes ? today : S.mes + '-01');
+const defDate = () => (curMes() === S.mes ? today : Calculos.inicioPeriodo(S.mes));
 function openForm(kind, item) {
   const base = {
     huc: { nombre: '', importe: '', cada: '12', vence: shift(S.mes, 12), deQuien: 'Común' },
@@ -94,7 +94,7 @@ function renderForm() {
   if (k === 'huc') {
     const cu =
       num(d.importe) > 0 && d.vence
-        ? r2(num(d.importe) / Math.max(1, mdiff(f.id ? d.inicio || S.mes : today.slice(0, 7), d.vence)))
+        ? r2(num(d.importe) / Math.max(1, mdiff(f.id ? d.inicio || S.mes : curMes(), d.vence)))
         : 0;
     body = `<label class="field"><span>¿Para qué es?</span><input class="in" name="nombre" id="f-nombre" value="${esc(d.nombre)}" placeholder="Seguro del coche, mantenimiento, IBI…"></label>
   <div class="two"><label class="field"><span>Importe del pago (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}" placeholder="500"></label>
@@ -137,7 +137,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (t.id === 'hoy') {
-    S.mes = today.slice(0, 7);
+    S.mes = curMes();
     render();
     return;
   }
@@ -319,8 +319,18 @@ document.addEventListener('change', (e) => {
       $('#c-msg').textContent = 'Pon un número válido.';
       return;
     }
+    if (m[1] === 'diaCobro' && e.target.value.trim() !== '' && !(v >= 1 && v <= 28)) {
+      $('#c-msg').textContent = 'El día de cobro va de 1 a 28.';
+      return;
+    }
     S.cfg = { ...S.cfg, [m[1]]: v };
     $('#c-msg').textContent = '';
+    if (m[1] === 'diaCobro') {
+      Calculos.setDia(v);
+      S.mes = curMes();
+      const pp = $('#c-per');
+      if (pp) pp.textContent = perMsg();
+    }
     if (S.db && S.cfgReady)
       S.db
         .doc('config/main')
@@ -357,7 +367,7 @@ document.addEventListener('submit', async (e) => {
       vence: fd.vence || '',
       cada: String(fd.cada || '12'),
       deQuien: fd.deQuien,
-      inicio: prev?.inicio || today.slice(0, 7),
+      inicio: prev?.inicio || curMes(),
     };
     if (!data.nombre) {
       err.textContent = 'Ponle un nombre.';
@@ -450,7 +460,7 @@ document.addEventListener('submit', async (e) => {
         err.textContent = 'Elige hasta qué mes, o marca Todos los meses.';
         return;
       }
-      if (data.hasta && data.hasta < data.fecha.slice(0, 7)) {
+      if (data.hasta && data.hasta < Calculos.periodo(data.fecha)) {
         err.textContent = 'El mes final no puede ser anterior a la fecha de inicio.';
         return;
       }
@@ -460,7 +470,7 @@ document.addEventListener('submit', async (e) => {
   // Same name and amount already saved this month: ask once before saving it again.
   if (k === 'gas') {
     const dup = duplicado(data, f.id);
-    const clave = dup ? `${dup.id}|${data.fecha.slice(0, 7)}` : '';
+    const clave = dup ? `${dup.id}|${Calculos.periodo(data.fecha)}` : '';
     if (dup && f.dupAviso !== clave) {
       f.dupAviso = clave;
       const cuando = dup.recurrente ? 'que se repite cada mes' : 'del ' + String(dup.fecha).slice(8, 10) + '/' + String(dup.fecha).slice(5, 7);
@@ -473,7 +483,7 @@ document.addEventListener('submit', async (e) => {
   const antes = objetivos();
   try {
     await save(k, k === 'pag' ? f.key : f.id, data);
-    if (k !== 'deu' && data.fecha) S.mes = data.fecha.slice(0, 7);
+    if (k !== 'deu' && data.fecha) S.mes = k === 'aho' ? data.fecha.slice(0, 7) : Calculos.periodo(data.fecha);
     S.form = null;
     renderForm();
     render();

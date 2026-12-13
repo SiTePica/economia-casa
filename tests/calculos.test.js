@@ -488,3 +488,53 @@ test('estimar: months left at the current pace, counted from the first contribut
   assert.equal(C.estimar([], 500, '2026-03'), null); // nothing put in yet
   assert.equal(C.estimar([{ fecha: '2026-03-01', importe: 1 }], 1e9, '2026-03'), null); // more than 100 years
 });
+
+test('billing periods: cobro on day 10 makes a month run from the 10th to the 9th, named after the month it starts in', () => {
+  try {
+    C.setDia(10);
+    assert.equal(C.periodo('2026-12-09'), '2026-11');
+    assert.equal(C.periodo('2026-12-10'), '2026-12');
+    assert.equal(C.periodo('2027-01-03'), '2026-12');
+    assert.equal(C.periodo('2027-01-10'), '2027-01');
+    assert.equal(C.inicioPeriodo('2026-12'), '2026-12-10');
+    assert.equal(C.finPeriodo('2026-12'), '2027-01-09');
+    assert.equal(C.posDia(10), 0);
+    assert.equal(C.posDia(3) > C.posDia(28), true, 'the 3rd comes after the 28th inside the period');
+    // income, expenses and savings are filed by period
+    const nom = (persona, importe, fecha) => ({ persona, tipo: 'Nómina', importe, fecha });
+    const e = estado({
+      cfg: { ...cfgBase, desde: '2026-12', diaCobro: 10 },
+      ing: [nom('Ana', 1000, '2026-12-10'), nom('Pablo', 1000, '2026-12-10')],
+      gas: [
+        { id: 'a', concepto: 'Luz', importe: 80, fecha: '2026-12-07', deQuien: 'Común', tipo: 'Fijo', categoria: 'Casa' },
+        { id: 'b', concepto: 'Cena', importe: 40, fecha: '2026-12-20', deQuien: 'Ana', tipo: 'Ocio', categoria: 'Comida' },
+        { id: 'c', concepto: 'Gym', importe: 30, fecha: '2026-12-15', recurrente: true, dia: 3, deQuien: 'Ana', tipo: 'Personal', categoria: 'Ocio' },
+      ],
+    });
+    const r = C.calc(e, P, '2026-12');
+    assert.equal(r.G.some((x) => x.id === 'a'), false, 'the 7 Dec light bill belongs to the previous period');
+    assert.equal(r.G.some((x) => x.id === 'b'), true);
+    near(r.p.Ana.nom, 1000);
+    // today is 12 Dec: the dinner dated the 20th and the gym charged on the 3rd (of next month) are not counted yet
+    const hoy = C.calc(e, P, '2026-12', '2026-12-12');
+    assert.equal(hoy.G.some((x) => x.id === 'b'), false);
+    near(hoy.porVencer, 70 + 1000); // plus the rent, which is paid on day 1 = after the payday
+    near(hoy.p.Ana.pend, 70); // Ana's own pending payments
+    near(hoy.p.Ana.queda, hoy.p.Ana.quedaAntes - 70);
+    // today is 5 Jan: the gym (3rd) has been charged, the dinner too
+    const ene = C.calc(e, P, '2026-12', '2027-01-05');
+    near(ene.porVencer, 0);
+    // a charge never changes "queda": the day before and the day of a personal Fijo charge are the same figure
+    const fijoE = estado({ cfg: { ...cfgBase, desde: '2026-12', diaCobro: 10 }, ing: [nom('Ana', 1000, '2026-12-10'), nom('Pablo', 1000, '2026-12-10')],
+      gas: [{ id: 'f', concepto: 'Digi', importe: 25, fecha: '2026-12-10', recurrente: true, dia: 28, deQuien: 'Ana', tipo: 'Fijo', categoria: 'Casa' }] });
+    near(C.calc(fijoE, P, '2026-12', '2026-12-27').p.Ana.queda, C.calc(fijoE, P, '2026-12', '2026-12-28').p.Ana.queda);
+    // payments are ordered from payday: 28th before the 3rd
+    const pagos = C.proximosPagos(estado({ cfg: { ...cfgBase, diaCobro: 10, diaAlquiler: 3 }, gas: [{ id: 'g', concepto: 'Digi', importe: 25, fecha: '2026-12-15', recurrente: true, dia: 28, deQuien: 'Ana', tipo: 'Fijo', categoria: 'Casa' }] }), '2026-12');
+    assert.deepEqual(pagos.map((o) => o.nombre), ['Digi', 'Alquiler']);
+  } finally {
+    C.setDia(1);
+  }
+  // with the default everything is a calendar month
+  assert.equal(C.periodo('2026-12-09'), '2026-12');
+  assert.equal(C.finPeriodo('2026-12'), '2026-12-31');
+});

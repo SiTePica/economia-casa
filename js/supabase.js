@@ -60,8 +60,13 @@ async function loadAll() {
   S.huc = by('huchas');
   S.pag = Object.fromEntries(data.filter((d) => d.col === 'pagos').map((d) => [d.id, d.data]));
   const cf = data.find((d) => d.col === 'config' && d.id === 'main'),
-    base = { alquiler: 0, desde: today.slice(0, 7), reparto: 'nomina', pf: 50, pcol: 10, pmet: 10, pli: 30, comida: 0 };
+    base = { alquiler: 0, desde: curMes(), reparto: 'nomina', pf: 50, pcol: 10, pmet: 10, pli: 30, comida: 0, diaCobro: 1 };
   S.cfg = cf ? { ...base, ...cf.data } : base;
+  Calculos.setDia(S.cfg.diaCobro);
+  if (!S.mesInit) {
+    S.mesInit = true;
+    S.mes = curMes();
+  }
   S.cfgReady = true;
   render();
 }

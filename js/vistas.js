@@ -223,7 +223,19 @@ function renderResumen(r) {
         )
         .join('')}</div>`
     : '';
-  return `${pick}${vsel}<div class="resumen"><div class="grid">${P.map((p) => personCard(p, r.p[p])).join('')}</div>
+  // Clear notice when the common account leaves less than planned for colchón or metas this month.
+  const avisos = P.filter((p) => r.p[p].nom && r.p[p].recCol + r.p[p].recMet + r.p[p].recLib > 0.004).map((p) => {
+    const x = r.p[p],
+      t = [];
+    if (x.recCol > 0.004) t.push('el colchón baja ' + eur(x.recCol));
+    if (x.recMet > 0.004) t.push(x.metObj <= 0.004 ? 'las metas se quedan en 0' : 'las metas bajan ' + eur(x.recMet));
+    if (x.recLib > 0.004) t.push('el libre baja ' + eur(x.recLib));
+    return `${p}: ${t.join(', ')}`;
+  });
+  const aviso = avisos.length
+    ? `<div class="aviso"><b>Este mes no llega para todo el ahorro.</b> La común se lleva más de lo previsto y ${avisos.map(esc).join(' · ')}.</div>`
+    : '';
+  return `${pick}${vsel}${aviso}<div class="resumen"><div class="grid">${P.map((p) => personCard(p, r.p[p])).join('')}</div>
   <div class="grid both"><section class="card ${mh('Los dos')}"><div class="head"><h2>Los dos</h2></div><div class="kv">
   <div><span>Reparto de comunes</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + pct(r.sh[p]) + '</span>').join('')}</em></div>
   ${r.sh.modo === 'falta' ? '<p class="rs" style="margin:-4px 0 6px">A medias hasta que estén las dos nóminas del mes.</p>' : ''}

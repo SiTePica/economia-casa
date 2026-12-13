@@ -297,6 +297,19 @@ document.addEventListener('change', (e) => {
     const dd = $('#f-dia');
     if (dd) dd.hidden = e.target.value === 'Solo este mes';
   }
+  if (e.target.name === 'repartoOcio') {
+    S.cfg = { ...S.cfg, repartoOcio: e.target.value === 'Según la nómina' ? 'nomina' : 'mitad' };
+    if (S.db && S.cfgReady)
+      S.db
+        .doc('config/main')
+        .set({ ...S.cfg })
+        .catch(() => {
+          $('#c-msg').textContent = 'No se ha podido guardar.';
+        });
+    renderHead(calc(S.mes));
+    render();
+    return;
+  }
   if (e.target.name === 'reparto') {
     S.cfg = { ...S.cfg, reparto: e.target.value === 'A medias' ? 'mitad' : 'nomina' };
     if (S.db && S.cfgReady)

@@ -519,6 +519,23 @@ test('huchas are optional: not taken off "queda" in the current month until put 
   near(b.queda, a.queda - 40);
 });
 
+test('common leisure is split 50/50 by default, by salary if the household chooses so', () => {
+  const mk = (extra) => estado({
+    cfg: { ...cfgBase, desde: '2026-12', alquiler: 0, ...extra },
+    ing: [{ persona: 'Ana', tipo: 'Nómina', importe: 3000, fecha: '2026-12-01' }, { persona: 'Pablo', tipo: 'Nómina', importe: 1000, fecha: '2026-12-01' }],
+    gas: [
+      { id: 'o', concepto: 'Cena', importe: 100, fecha: '2026-12-05', deQuien: 'Común', tipo: 'Ocio', categoria: 'Comida' },
+      { id: 'f', concepto: 'Luz', importe: 100, fecha: '2026-12-05', deQuien: 'Común', tipo: 'Fijo', categoria: 'Casa' },
+    ],
+  });
+  const a = C.calc(mk({}), P, '2026-12', '2026-12-10').p;
+  near(a.Ana.ocio, 50); // half of the dinner
+  near(a.Ana.fijo, 75); // the light follows the salary (75 %)
+  near(a.Ana.gastadoCom, 125);
+  const b = C.calc(mk({ repartoOcio: 'nomina' }), P, '2026-12', '2026-12-10').p;
+  near(b.Ana.ocio, 75);
+});
+
 test('billing periods: cobro on day 10 makes a month run from the 10th to the 9th, named after the month it starts in', () => {
   try {
     C.setDia(10);

@@ -311,7 +311,9 @@
       return d !== '' && d <= m && (!x.hasta || m <= hastaPer(x)) ? num(x.importe) / cadaN(x) : 0;
     };
     for (const p of P) {
-      const part = (x) => (x.deQuien === p ? num(x.importe) : x.deQuien === 'Común' ? num(x.importe) * sh[p] : 0);
+      // Common leisure (restaurants, outings) is split 50/50 unless the household chose to split it by salary too.
+      const shx = (x) => (x.tipo === 'Ocio' && c.repartoOcio !== 'nomina' ? 0.5 : sh[p]);
+      const part = (x) => (x.deQuien === p ? num(x.importe) : x.deQuien === 'Común' ? num(x.importe) * shx(x) : 0);
       const by = (t) => G.filter((x) => x.tipo === t && x.categoria !== 'Deudas').reduce((s, x) => s + part(x), 0);
       const nom = sum(I.filter((x) => x.persona === p && x.tipo === 'Nómina'));
       const otros = sum(I.filter((x) => x.persona === p && x.tipo !== 'Nómina')) + extra / 2;
@@ -335,7 +337,7 @@
       );
       // What has really left the common account so far: every common expense already charged (whatever its type)
       // plus the rent once its day has arrived, each one's share.
-      const gastadoCom = r2(G.filter((x) => x.deQuien === 'Común').reduce((t, x) => t + num(x.importe) * sh[p], 0) + (rentPend ? 0 : rent * sh[p]));
+      const gastadoCom = r2(G.filter((x) => x.deQuien === 'Común').reduce((t, x) => t + num(x.importe) * shx(x), 0) + (rentPend ? 0 : rent * sh[p]));
       const libre = pers + ocio + ahP + ahI + deuP + hucP + hucC;
       const aPart = (x) => (x.deQuien === p ? aporte(x) : x.deQuien === 'Común' ? aporte(x) * sh[p] : 0);
       // What goes into the common account is only what the common account pays; a fixed bill that someone pays

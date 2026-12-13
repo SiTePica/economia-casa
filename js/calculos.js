@@ -325,7 +325,7 @@
         est = 'Fijos por encima del ' + c.pf + '%';
         bad = true;
       } else if (r2(pers + ocio) > r2(libPres - compro)) {
-        est = 'Libre por encima del ' + c.pli + '%';
+        est = 'Te has pasado de lo que tenías para gastar';
         bad = true;
       } else if (r2(ahCol) < colObj) {
         est = 'Falta para el colchón';

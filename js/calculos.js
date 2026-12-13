@@ -295,21 +295,22 @@
       const aComida = comidaEst * sh[p];
       const meter = r2(alq + aFijos + aDeu + aComida);
       // What the person has really put into the common account this month, if they noted it (S.pag['YYYY-MM_Name'].comun);
-      // otherwise the estimate (meter) is used. If the common account takes more than its share (pf %), the extra
-      // is not "libre" money: it comes out of the savings first (metas, then colchón) and only then out of the libre.
+      // otherwise the estimate (meter) is used. The split follows the salary of the month: the common account takes
+      // what it really needs, then colchón and metas get their % of the nómina (colchón first) out of what is left,
+      // and the rest of the nómina is the libre. If the month is short, the saving shrinks first, then the libre.
       const reg = estado.pag && estado.pag[m + '_' + p],
         metido = reg && Number.isFinite(num(reg.comun)) && reg.comun !== '' && reg.comun != null ? r2(num(reg.comun)) : null,
         base = metido != null ? metido : meter,
-        cap = r2((nom * num(c.pf)) / 100),
-        exceso = Math.max(0, r2(base - cap)),
         colPlan = r2((nom * num(c.pcol)) / 100),
         metPlan = r2((nom * num(c.pmet)) / 100),
-        recMet = Math.min(exceso, metPlan),
-        recCol = Math.min(Math.max(0, exceso - metPlan), colPlan),
-        recLib = Math.max(0, r2(exceso - metPlan - colPlan)),
-        metObj = r2(metPlan - recMet),
-        colObj = r2(colPlan - recCol),
-        libPres = r2((nom * num(c.pli)) / 100 + otros - recLib);
+        quedaTras = Math.max(0, r2(nom - base)),
+        colObj = r2(Math.min(colPlan, quedaTras)),
+        metObj = r2(Math.min(metPlan, quedaTras - colObj)),
+        recCol = r2(colPlan - colObj),
+        recMet = r2(metPlan - metObj),
+        recLib = Math.max(0, r2(base - nom)),
+        exceso = r2(recCol + recMet + recLib),
+        libPres = r2(nom - base - colObj - metObj + otros);
       // The libre first pays what is already committed from it (personal debts, personal saving, investment, huchas);
       // what is left is for spending (personal + ocio).
       const compro = r2(ahP + ahI + deuP + hucP + hucC),
@@ -321,8 +322,8 @@
       let est = 'Bien',
         bad = false;
       if (!nom) est = 'Falta la nómina';
-      else if (base > cap) {
-        est = 'Fijos por encima del ' + c.pf + '%';
+      else if (base > nom) {
+        est = 'La común pide más que tu nómina';
         bad = true;
       } else if (r2(pers + ocio) > r2(libPres - compro)) {
         est = 'Te has pasado de lo que tenías para gastar';
@@ -345,7 +346,6 @@
         meter,
         metido,
         base,
-        cap,
         exceso,
         recMet,
         recCol,

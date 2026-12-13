@@ -178,11 +178,11 @@ test('calc: no rent before the start month; status without salary', () => {
   assert.equal(vacio.sh.modo, 'falta');
 });
 
-test('calc: over the fixed-costs limit is flagged', () => {
+test('calc: a common account that needs more than the salary is flagged', () => {
   const s = mesCompleto();
   s.cfg.alquiler = 4000;
   const r = C.calc(s, P, '2026-03');
-  assert.deepEqual([r.p.Ana.est, r.p.Ana.bad], ['Fijos por encima del 50%', true]);
+  assert.deepEqual([r.p.Ana.est, r.p.Ana.bad], ['La común pide más que tu nómina', true]);
 });
 
 const seguro = {
@@ -316,24 +316,42 @@ test('calc: what each one puts in the common account (rent + common fixed + debt
   near(r0.p.Pablo.meter, 250 + 10 + 10 + 50);
 });
 
-test('calc: when the common account needs more than its share, metas go first, then colchón, then libre', () => {
+test('calc: the split follows the salary: common first, then colchón, then metas, then libre', () => {
   const nom = (persona, importe) => ({ persona, tipo: 'Nómina', importe, fecha: '2026-03-01' });
-  const e = estado({ cfg: { ...cfgBase, comida: 350 }, ing: [nom('Ana', 1000), nom('Pablo', 1000)] });
-  const a = C.calc(e, P, '2026-03').p.Ana;
-  near(a.meter, 675); // 500 rent + 175 food
-  near(a.exceso, 175); // 675 - 50 % of 1000
-  near(a.metObj, 0); // metas (100) give way first
-  near(a.colObj, 25); // then 75 of the colchón
-  near(a.libPres, 300); // libre untouched
-  // transfer (común + colchón + metas) + libre = the whole income
-  near(a.meter + a.colObj + a.metObj + a.libPres, a.ing);
-  // bigger excess: it also eats into the libre
-  const b = C.calc(estado({ cfg: { ...cfgBase, comida: 600 }, ing: [nom('Ana', 1000), nom('Pablo', 1000)] }), P, '2026-03').p.Ana;
-  near(b.meter, 800); // 500 + 300
-  near(b.metObj, 0);
-  near(b.colObj, 0);
-  near(b.libPres, 300 - 100); // 300 over the cap: 100 metas + 100 colchón + 100 libre
-  near(b.meter + b.colObj + b.metObj + b.libPres, b.ing);
+  const con = (comida, over = {}) =>
+    C.calc(estado({ cfg: { ...cfgBase, comida }, ing: [nom('Ana', 1000), nom('Pablo', 1000)], ...over }), P, '2026-03').p.Ana;
+  // only the rent: 500 common, 100 colchón, 100 metas, 300 libre
+  const a = con(0);
+  near(a.meter, 500);
+  near(a.colObj, 100);
+  near(a.metObj, 100);
+  near(a.libPres, 300);
+  // with 350 of food (175 each): common 675, 325 left -> colchón 100, metas 100, libre 125
+  const b = con(350);
+  near(b.meter, 675);
+  near(b.libPres, 125);
+  // a lot more: 800 -> 200 left: colchón 100, metas 100, libre 0
+  const c2 = con(600);
+  near(c2.meter, 800);
+  near(c2.metObj, 100);
+  near(c2.libPres, 0);
+  // 900 -> 100 left: only the colchón; metas lose 100
+  const d = con(800);
+  near(d.meter, 900);
+  near(d.colObj, 100);
+  near(d.metObj, 0);
+  near(d.recMet, 100);
+  near(d.libPres, 0);
+  // 1100 -> the common account takes more than the salary: libre goes negative
+  const e = con(1200);
+  near(e.meter, 1100);
+  near(e.colObj, 0);
+  near(e.libPres, -100);
+  near(e.recLib, 100);
+  for (const x of [a, b, c2, d]) near(x.meter + x.colObj + x.metObj + x.libPres, x.ing);
+  // a lower salary shrinks the saving but the common amount stays the same
+  const low = C.calc(estado({ cfg: { ...cfgBase, comida: 350 }, ing: [nom('Ana', 700), nom('Pablo', 1300)] }), P, '2026-03').p.Ana;
+  assert.ok(low.colObj < 70 + 0.001);
 });
 
 test('calc: a registered contribution replaces the estimate; without one nothing changes', () => {
@@ -342,24 +360,23 @@ test('calc: a registered contribution replaces the estimate; without one nothing
   const sin = C.calc(estado(base), P, '2026-03').p.Ana;
   assert.equal(sin.metido, null);
   near(sin.base, 675);
-  // she really put 550 (50 over the cap): only 50 comes out of the metas
+  // she really put 550: 450 left for saving and libre -> colchón 100, metas 100, libre 250
   const con = C.calc(estado({ ...base, pag: { '2026-03_Ana': { comun: 550 } } }), P, '2026-03').p.Ana;
   near(con.metido, 550);
   near(con.base, 550);
-  near(con.exceso, 50);
-  near(con.metObj, 50);
   near(con.colObj, 100);
-  near(con.libPres, 300);
+  near(con.metObj, 100);
+  near(con.libPres, 250);
   // her partner has no record: still the estimate
   near(C.calc(estado({ ...base, pag: { '2026-03_Ana': { comun: 550 } } }), P, '2026-03').p.Pablo.base, 675);
   // another month is not affected
   assert.equal(C.calc(estado({ ...base, pag: { '2026-03_Ana': { comun: 550 } } }), P, '2026-04').p.Ana.metido, null);
-  // under the cap: nothing is taken from savings
-  const poco = C.calc(estado({ ...base, pag: { '2026-03_Ana': { comun: 400 } } }), P, '2026-03').p.Ana;
-  near(poco.exceso, 0);
-  near(poco.metObj, 100);
-  near(poco.colObj, 100);
-  assert.notEqual(poco.est.slice(0, 5), 'Fijos'); // not flagged as over the share
+  // she put 850: 150 left -> colchón 100, metas 50
+  const mucho = C.calc(estado({ ...base, pag: { '2026-03_Ana': { comun: 850 } } }), P, '2026-03').p.Ana;
+  near(mucho.colObj, 100);
+  near(mucho.metObj, 50);
+  near(mucho.recMet, 50);
+  near(mucho.libPres, 0);
 });
 
 test('calc: the libre first pays what is committed (debts, personal saving, huchas); the rest is for spending', () => {

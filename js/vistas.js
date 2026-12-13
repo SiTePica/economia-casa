@@ -112,7 +112,7 @@ function panelComun(x, pl, p) {
   <h3 class="sub">Para meter este mes</h3>
   <div class="kv" style="margin-top:6px">${x.metido != null ? `<div><span><i class="sq" style="background:var(--fijo)"></i>Cuenta común</span><em><span class="okc">✓</span> ${esc(eur(x.metido))} metido</em></div>` : fila('var(--fijo)', 'Cuenta común', x.meter)}${fila('var(--aho)', 'Colchón', col, x.ahCol)}${fila('var(--met)', 'Metas', met, x.ahMet)}<div style="font-weight:700"><span>Total</span><em>${esc(eur(r2(x.base + col + met)))}</em></div></div>
   <button class="btn ${x.metido != null ? '' : 'pri'}" data-apo="${esc(p)}" style="margin-top:10px">${x.metido != null ? 'Cambiar lo que he metido' : 'Ya he metido en la común'}</button>
-  ${x.exceso > 0.004 ? `<p class="rs over">La común pide ${esc(eur(x.base))}, ${esc(eur(x.exceso))} más que el ${esc(String(c.pf))} % de tu nómina (${esc(eur(x.cap))}). Ese extra sale primero de las metas${x.recMet > 0.004 ? ' (−' + esc(eur(x.recMet)) + ')' : ''}, luego del colchón${x.recCol > 0.004 ? ' (−' + esc(eur(x.recCol)) + ')' : ''} y al final de tu libre${x.recLib > 0.004 ? ' (−' + esc(eur(x.recLib)) + ')' : ''}.</p>` : ''}`;
+  ${x.exceso > 0.004 ? `<p class="rs over">La común se lleva ${esc(eur(x.base))} de tu nómina de ${esc(eur(x.nom))}, y para ahorrar quedan ${esc(eur(r2(Math.max(0, x.nom - x.base))))}. Por eso este mes${x.recCol > 0.004 ? ' el colchón baja ' + esc(eur(x.recCol)) : ''}${x.recCol > 0.004 && x.recMet > 0.004 ? ' y' : ''}${x.recMet > 0.004 ? ' las metas bajan ' + esc(eur(x.recMet)) : ''}${x.recLib > 0.004 ? ' y tu libre baja ' + esc(eur(x.recLib)) : ''}.</p>` : ''}`;
 }
 function panelPersonal(x, pl) {
   const c = S.cfg,
@@ -130,7 +130,7 @@ function panelPersonal(x, pl) {
   </div>
   <h3 class="sub">Ya comprometido de tu libre</h3>
   <div class="kv" style="margin-top:6px">${filas.map(([col, n, v]) => fila(col, n, v)).join('') || '<p class="rs">Nada comprometido este mes.</p>'}<div style="font-weight:700"><span>Total comprometido</span><em>${esc(eur(x.compro))}</em></div></div>
-  <p class="rs">Tu libre es el ${esc(String(c.pli))} % de la nómina${x.otros ? ' + ' + esc(eur(x.otros)) + ' de otros ingresos' : ''}${x.recLib > 0.004 ? ', menos ' + esc(eur(x.recLib)) + ' que se queda la común' : ''}: ${esc(eur(x.libPres))}. De ahí salen primero las deudas, el ahorro personal y las huchas, y lo que queda (${esc(eur(pg))}) es para gastar.</p>`;
+  <p class="rs">Tu libre es lo que queda de la nómina tras la común y el ahorro${x.otros ? ', más ' + esc(eur(x.otros)) + ' de otros ingresos' : ''}: ${esc(eur(x.libPres))}. De ahí salen primero las deudas, el ahorro personal y las huchas, y lo que queda (${esc(eur(pg))}) es para gastar.</p>`;
 }
 
 const viewsList = () => [
@@ -437,8 +437,8 @@ function renderDeu() {
 }
 
 const pctMsg = () => {
-  const t = r2(['pf', 'pcol', 'pmet', 'pli'].reduce((a, k) => a + num(S.cfg[k]), 0));
-  return t === 100 ? 'Suman 100%.' : `Ahora suman ${String(t).replace('.', ',')}%: ajústalos para que sumen 100%.`;
+  const t = r2(num(S.cfg.pcol) + num(S.cfg.pmet));
+  return `Colchón y metas: el ${String(t).replace('.', ',')} % de la nómina de cada mes. Lo demás de la nómina, tras la cuenta común, es libre.`;
 };
 function repMsg() {
   const r = calc(S.mes);
@@ -457,11 +457,9 @@ function renderAju() {
   <p class="rs">Se suma a lo que tenéis que meter en la cuenta común. Sustituye a los gastos de Supermercado que apuntéis: no se cuentan dos veces.</p>
   ${seg('reparto', ['Según la nómina', 'A medias'], c.reparto === 'mitad' ? 'A medias' : 'Según la nómina')}
   <p class="rs" id="c-rep">${repMsg()}</p></section>
-  <section class="card"><h2>Reparto de la nómina</h2><p class="rs">Porcentaje de la nómina de cada uno para cada apartado. Tienen que sumar 100%.</p><div class="two">
-  <label class="field"><span>Fijos (cuenta común) %</span><input class="in" id="c-pf" inputmode="decimal" value="${esc(inp(c.pf))}"></label>
-  <label class="field"><span>Colchón %</span><input class="in" id="c-pcol" inputmode="decimal" value="${esc(inp(c.pcol))}"></label>
-  <label class="field"><span>Metas %</span><input class="in" id="c-pmet" inputmode="decimal" value="${esc(inp(c.pmet))}"></label>
-  <label class="field"><span>Libre %</span><input class="in" id="c-pli" inputmode="decimal" value="${esc(inp(c.pli))}"></label></div>
+  <section class="card"><h2>Ahorro de cada mes</h2><p class="rs">La cuenta común se lleva lo que cuestan alquiler, fijos y comida. Del resto de la nómina de ese mes, esto va al ahorro, primero el colchón; lo demás es vuestro libre. Si un mes se cobra menos, el ahorro se recorta antes que el libre.</p><div class="two">
+  <label class="field"><span>Colchón % de la nómina</span><input class="in" id="c-pcol" inputmode="decimal" value="${esc(inp(c.pcol))}"></label>
+  <label class="field"><span>Metas % de la nómina</span><input class="in" id="c-pmet" inputmode="decimal" value="${esc(inp(c.pmet))}"></label></div>
   <p class="rs">El ahorro personal y la inversión salen del libre de cada uno.</p>
   <label class="field"><span>Objetivo total del colchón (€)</span><input class="in" id="c-colchonObj" inputmode="decimal" value="${esc(inp(c.colchonObj || ''))}" placeholder="Por ejemplo, 3 meses de gastos"></label>
   <p class="rs" id="c-sum">${pctMsg()}</p><p class="err" id="c-msg"></p></section>

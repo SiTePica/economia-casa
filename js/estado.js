@@ -5,6 +5,7 @@
 const { pad, num, esNumero, r2, sum, sumCuotas, shift, mdiff, inM, cadaN, active, proximo, isCol, isConj } = Calculos;
 const calc = (m) => Calculos.calc(S, P, m);
 const objetivos = () => Calculos.objetivos(S);
+const proximosPagos = (m) => Calculos.proximosPagos(S, m);
 const duplicado = (nuevo, id) => Calculos.duplicado(S.gas, nuevo, id);
 const estadoHucha = (h, m) => Calculos.estadoHucha(S, h, m);
 

@@ -319,3 +319,36 @@ test('duplicado: same name and amount in the same month is flagged; other month,
   const rec = [g({ id: 'r', concepto: 'Spotify', importe: 11, recurrente: true, fecha: '2026-10-05' })];
   assert.equal(C.duplicado(rec, { concepto: 'Spotify', importe: 11, fecha: '2026-12-01' })?.id, 'r');
 });
+
+test('proximosPagos: rent, recurring expenses and huchas due, with the running total of the common account', () => {
+  const e = estado({
+    gas: [
+      { recurrente: true, fecha: '2026-01-13', importe: 75, deQuien: 'Común', concepto: 'Cetelem', categoria: 'Deudas' },
+      { recurrente: true, fecha: '2026-01-20', importe: 25, deQuien: 'Ana', concepto: 'Digi', categoria: 'Casa' },
+      { recurrente: true, cada: 2, fecha: '2026-01-05', importe: 80, deQuien: 'Común', concepto: 'Agua', categoria: 'Casa' },
+      { fecha: '2026-03-02', importe: 50, deQuien: 'Común', concepto: 'Cena', categoria: 'Comida' }, // one-off: not listed
+    ],
+    huc: [{ id: 'h', nombre: 'Seguro', importe: 300, inicio: '2026-01', vence: '2026-03', cada: '12', deQuien: 'Común' }],
+  });
+  const marzo = C.proximosPagos(e, '2026-03'); // water is every 2 months from January: March counts
+  assert.deepEqual(
+    marzo.map((x) => x.nombre),
+    ['Alquiler', 'Agua', 'Cetelem', 'Digi', 'Seguro (hucha)'],
+  );
+  assert.deepEqual(marzo.map((x) => x.acumComun), [1000, 1080, 1155, 1155, 1455]);
+  const abril = C.proximosPagos(e, '2026-04'); // no water in April, hucha not due
+  assert.deepEqual(abril.map((x) => x.nombre), ['Alquiler', 'Cetelem', 'Digi']);
+});
+
+test('calc: comidaReal adds the common Supermercado expenses of the month', () => {
+  const e = estado({
+    cfg: { ...cfgBase, comida: 350 },
+    gas: [
+      { fecha: '2026-03-02', importe: 120, deQuien: 'Común', tipo: 'Fijo', categoria: 'Supermercado' },
+      { fecha: '2026-03-09', importe: 80.5, deQuien: 'Común', tipo: 'Fijo', categoria: 'Supermercado' },
+      { fecha: '2026-03-09', importe: 15, deQuien: 'Ana', tipo: 'Personal', categoria: 'Supermercado' },
+      { fecha: '2026-02-09', importe: 99, deQuien: 'Común', tipo: 'Fijo', categoria: 'Supermercado' },
+    ],
+  });
+  near(C.calc(e, P, '2026-03').comidaReal, 200.5);
+});

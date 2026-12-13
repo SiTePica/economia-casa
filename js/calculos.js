@@ -163,6 +163,36 @@
     );
   }
 
+  // Payments that come up in month `m`: the rent, every recurring expense and the huchas that fall due.
+  // Sorted by day of the month, with the running total of what the common account has to pay.
+  function proximosPagos(estado, m) {
+    const c = estado.cfg,
+      out = [],
+      rent = m >= c.desde ? num(c.alquiler) : 0;
+    if (rent) out.push({ dia: 1, nombre: 'Alquiler', importe: rent, quien: 'Común' });
+    for (const x of estado.gas) {
+      if (!x.recurrente || x.hucha || !active(x, m)) continue;
+      out.push({
+        dia: Math.min(31, Math.max(1, parseInt(String(x.fecha).slice(8, 10), 10) || 1)),
+        nombre: x.concepto || x.categoria || 'Pago',
+        importe: num(x.importe),
+        quien: x.deQuien,
+      });
+    }
+    for (const h of estado.huc) {
+      const e = estadoHucha(estado, h, m);
+      if (e.prox === m && num(h.importe) > 0)
+        out.push({ dia: 0, nombre: h.nombre + ' (hucha)', importe: num(h.importe), quien: h.deQuien });
+    }
+    out.sort((a, b) => (a.dia || 99) - (b.dia || 99) || b.importe - a.importe);
+    let acum = 0;
+    for (const o of out) {
+      if (o.quien === 'Común') acum += o.importe;
+      o.acumComun = r2(acum);
+    }
+    return out;
+  }
+
   // The month `m` for both people: where each salary goes and the household totals.
   function calc(estado, P, m) {
     const c = estado.cfg,
@@ -180,6 +210,8 @@
     // "Supermercado" expenses (they are not added on top of it).
     const comidaEst = Math.max(0, num(c.comida));
     r.comida = comidaEst;
+    // What has really been spent on groceries (common Supermercado expenses) against that estimate.
+    r.comidaReal = r2(sum(G.filter((x) => x.categoria === 'Supermercado' && x.deQuien === 'Común')));
     const aporte = (x) => {
       if (x.hucha || (comidaEst > 0 && x.categoria === 'Supermercado')) return 0;
       if (!x.recurrente) return inM(x, m) ? num(x.importe) : 0;
@@ -316,6 +348,7 @@
     cuotaHucha,
     estadoHucha,
     duplicado,
+    proximosPagos,
     calc,
   };
 });

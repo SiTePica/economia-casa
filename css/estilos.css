@@ -1080,3 +1080,37 @@ main {
   display: block;
   font-size: 12.5px;
 }
+.plist {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pg {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.pg .dia {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--mist);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+.pg small {
+  color: var(--soft);
+  font-size: 12.5px;
+}
+.pg em {
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pg.pasado {
+  opacity: 0.45;
+}

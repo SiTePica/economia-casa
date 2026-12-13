@@ -29,14 +29,26 @@ function planRow(color, label, pct, plan, real, kind) {
         : `Apartado ${esc(eur(real))} · objetivo cumplido`;
   return `<div class="row"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(plan))}<small class="pct"> · ${esc(pct)}%</small></em></div><div class="meter"><i style="width:${plan > 0 ? Math.min(100, (real / plan) * 100) : 0}%;background:${over ? 'var(--coral)' : color}"></i></div><div class="rs ${over ? 'over' : ''}">${info}</div></div>`;
 }
+// Days left in the viewed month (today included), only when it is the current month.
+const diasRestantes = () => {
+  if (S.mes !== today.slice(0, 7)) return 0;
+  const [y, m, d] = today.split('-').map(Number);
+  return new Date(y, m, 0).getDate() - d + 1;
+};
 // Two big numbers: how much to put in the accounts this month, and how much is left to spend.
+const ritmo = (queda) => {
+  const d = diasRestantes();
+  if (!d) return 'de tu libre de este mes';
+  if (queda <= 0) return `ya no queda libre · ${d} ${d === 1 ? 'día' : 'días'} para fin de mes`;
+  return `unos ${eur(r2(queda / d))} al día hasta fin de mes (${d} ${d === 1 ? 'día' : 'días'})`;
+};
 function heroPersona(x, pl) {
   const c = S.cfg;
   if (!x.nom) return '';
   const meter = r2(x.meter + pl(c.pcol) + pl(c.pmet)),
     lib = x.libPres,
     queda = r2(lib - x.libre);
-  return `<div class="hero2"><div><small>Tienes que meter este mes</small><b>${esc(eur(meter))}</b><span class="rs">común + colchón + metas</span></div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">de tu libre (${esc(eur(lib))})</span></div></div>`;
+  return `<div class="hero2"><div><small>Tienes que meter este mes</small><b>${esc(eur(meter))}</b><span class="rs">común + colchón + metas</span></div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">${esc(ritmo(queda))}</span></div></div>`;
 }
 function personCard(p, x) {
   const c = S.cfg,
@@ -119,6 +131,19 @@ const viewsList = () => [
   [P[0], 'var(--luis)', 'Su nómina y sus apartados'],
   [P[1], 'var(--estela)', 'Su nómina y sus apartados'],
 ];
+// Card with the payments of the month (rent, recurring expenses, huchas due) and what the common account must hold.
+function proximosHTML() {
+  const l = proximosPagos(S.mes),
+    hoyD = S.mes === today.slice(0, 7) ? parseInt(today.slice(8, 10), 10) : 0,
+    pasado = (o) => hoyD > 0 && o.dia > 0 && o.dia < hoyD;
+  if (!l.length) return '';
+  const pend = l.filter((o) => !pasado(o)),
+    pendTot = r2(pend.reduce((t, o) => t + o.importe, 0)),
+    comun = r2(l.filter((o) => o.quien === 'Común').reduce((t, o) => t + o.importe, 0)),
+    fila = (o) =>
+      `<div class="pg ${pasado(o) ? 'pasado' : ''}"><b class="dia">${o.dia ? o.dia : '·'}</b><span>${esc(o.nombre)}<small> ${esc(o.quien)}</small></span><em>${esc(eur(o.importe))}</em></div>`;
+  return `<section class="card ${mh('Los dos')}"><div class="head"><h2>Pagos del mes</h2></div><div class="plist">${l.map(fila).join('')}</div><p class="rs">${hoyD ? 'Por pagar desde hoy: ' + esc(eur(pendTot)) + '. ' : ''}Lo de la cuenta común este mes suma ${esc(eur(comun))}.</p></section>`;
+}
 const mh = (v) => (S.view === v ? '' : 'mhide');
 function renderResumen(r) {
   const cats = {};
@@ -166,10 +191,19 @@ function renderResumen(r) {
         .filter((m) => m.o > 0)
         .map((m) => og(esc(m.nombre), m.v, m.o, m.ok))
         .join('');
-    return `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas.</p></div>${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
+    const comida = (() => {
+      if (!(r.comida > 0)) return '';
+      const gast = r.comidaReal,
+        left = r2(r.comida - gast),
+        over = left < 0,
+        d = diasRestantes();
+      return `<h3 class="sub">Comida este mes</h3><div class="og"><div class="t"><span>Supermercado</span><em class="${over ? 'over' : ''}">${esc(eur(gast))} de ${esc(eur(r.comida))}</em></div><div class="prog"><i style="width:${Math.min(100, (gast / r.comida) * 100)}%;${over ? 'background:var(--coral)' : ''}"></i></div><p class="rs ${over ? 'over' : ''}">${over ? 'Os habéis pasado ' + esc(eur(-left)) : 'Os quedan ' + esc(eur(left))}${d && !over ? ' · unos ' + esc(eur(r2(left / d))) + ' al día' : ''}.</p></div>`;
+    })();
+    return comida + `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas.</p></div>${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
   })()}
   </section>
-  <section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section></div></div>`;
+  <section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section>
+  ${proximosHTML()}</div></div>`;
 }
 
 function itemRow(kind, x) {

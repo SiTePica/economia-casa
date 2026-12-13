@@ -1018,3 +1018,31 @@ main {
   font-weight: 600;
   cursor: pointer;
 }
+.sub {
+  margin: 18px 0 2px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.og {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.og .t {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.og .t em {
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.og .prog {
+  margin: 8px 0 4px;
+}
+.og .rs {
+  margin: 4px 0 0;
+}

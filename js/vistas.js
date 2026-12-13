@@ -126,23 +126,24 @@ function renderResumen(r) {
   ${r.sh.modo === 'falta' ? '<p class="rs" style="margin:-4px 0 6px">A medias hasta que estén las dos nóminas del mes.</p>' : ''}
   <div><span>Alquiler (automático)</span><em><span class="ln">${esc(eur(r.rent))}</span>${r.rent ? (r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.rent * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.rent / 2)) + ' cada uno</span>') : ''}</em></div>
   <div><span>A la cuenta común (fijos)</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + esc(eur(r2((r.p[p].nom * num(S.cfg.pf)) / 100))) + '</span>').join('')}</em></div>
-  <div><span>Deudas conjuntas al mes</span><em><span class="ln">${esc(eur(r.deuComun))}</span>${r.deuComun ? (r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.deuComun * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.deuComun / 2)) + ' cada uno</span>') : ''}</em></div>
-  <div><span>Colchón este mes</span><em>${esc(eur(r.colchon))} de ${esc(eur(P.reduce((t, p) => t + r2((r.p[p].nom * num(S.cfg.pcol)) / 100), 0)))}</em></div>
-  <div><span>Metas este mes</span><em>${esc(eur(r.metas))} de ${esc(eur(P.reduce((t, p) => t + r2((r.p[p].nom * num(S.cfg.pmet)) / 100), 0)))}</em></div>
-  <div><span>Colchón y metas en ${esc(r.anyo)}</span><em>${esc(eur(r.anual))}</em></div>
+  ${r.deuComun ? `<div><span>Deudas conjuntas al mes</span><em><span class="ln">${esc(eur(r.deuComun))}</span>${r.sh.modo === 'nomina' ? P.map((p) => '<span class="ln rs">' + esc(p) + ' ' + esc(eur(r.deuComun * r.sh[p])) + '</span>').join('') : '<span class="ln rs">' + esc(eur(r.deuComun / 2)) + ' cada uno</span>'}</em></div>` : ''}
+  </div>
   ${(() => {
+    const meta = P.reduce((t, p) => t + r2((r.p[p].nom * (num(S.cfg.pcol) + num(S.cfg.pmet))) / 100), 0);
+    const hecho = r2(r.colchon + r.metas);
+    const pc = meta > 0 ? Math.min(100, (hecho / meta) * 100) : 0;
     const o = objetivos();
-    const f = (n, v, ob, ok) =>
-      `<div><span>${n}</span><em>${ok ? '<span class="ln okc">✓ Conseguido</span>' : ''}<span class="ln">${esc(eur(v))} de ${esc(eur(ob))}</span></em></div>`;
-    return (
-      (o.colObj > 0 ? f('Objetivo colchón', o.colTotal, o.colObj, o.colOk) : '') +
+    const og = (n, v, ob, ok) =>
+      `<div class="og"><div class="t"><span>${n}</span><em>${ok ? '<span class="okc">✓ Conseguido</span> ' : ''}${esc(eur(v))} de ${esc(eur(ob))}</em></div><div class="prog"><i style="width:${Math.min(100, (v / ob) * 100)}%"></i></div></div>`;
+    const objs =
+      (o.colObj > 0 ? og('Colchón', o.colTotal, o.colObj, o.colOk) : '') +
       o.metas
         .filter((m) => m.o > 0)
-        .map((m) => f('Meta: ' + esc(m.nombre), m.v, m.o, m.ok))
-        .join('')
-    );
+        .map((m) => og(esc(m.nombre), m.v, m.o, m.ok))
+        .join('');
+    return `<h3 class="sub">Ahorro este mes</h3><div class="og"><div class="t"><span>Colchón y metas</span><em>${esc(eur(hecho))} de ${esc(eur(meta))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">Colchón ${esc(eur(r.colchon))} + metas ${esc(eur(r.metas))}. Lo que toca es el ${esc(String(num(S.cfg.pcol)))} % + ${esc(String(num(S.cfg.pmet)))} % de las nóminas.</p></div>${objs ? '<h3 class="sub">Objetivos</h3>' + objs : ''}`;
   })()}
-  </div></section>
+  </section>
   <section class="card ${mh('Los dos')}"><div class="head"><h2>En qué se va el dinero</h2></div>${ce.length ? `<div class="cat">${ce.map(([k, v]) => `<div class="r"><span>${tag(k)}</span><b style="width:${(v / mx) * 100}%;background:${(CAT[k] || CAT.Otros)[0]}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div>` : '<p class="empty">Todavía no hay gastos este mes.</p>'}</section></div></div>`;
 }
 
@@ -243,10 +244,6 @@ function renderAho() {
   const rows = [
     ['Colchón (los dos)', sum(all.filter((x) => isCol(x.tipo))), 'var(--aho)'],
     ['Metas (los dos)', sum(all.filter((x) => x.tipo === 'Metas')), 'var(--met)'],
-    ...P.flatMap((p) => [
-      [`Ahorro personal de ${p}`, sum(all.filter((x) => x.tipo === 'Personal' && x.quien === p)), 'var(--ahp)'],
-      [`Inversión de ${p}`, sum(all.filter((x) => x.tipo === 'Inversión' && x.quien === p)), 'var(--inv)'],
-    ]),
   ];
   const mx = Math.max(1, ...rows.map((r) => r[1]));
   const o = objetivos();
@@ -265,11 +262,12 @@ function renderAho() {
     ${o.metas.map((m) => goal(esc(m.nombre), m.v, m.o, m.ok, m.pc, `data-k="met" data-id="${esc(m.id)}"`, 'Sin objetivo')).join('')}
     <button class="card goal add" data-new="met"><div class="head"><h2>+ Nueva meta</h2></div><div class="rs">Casa, viaje, coche… con el dinero que queréis juntar.</div></button>
   </div>${o.sinMeta ? `<p class="rs">Hay ${esc(eur(o.sinMeta))} en Metas sin asignar a ninguna meta. Toca esos ahorros en la lista de abajo para elegir a cuál van.</p>` : ''}`;
-  return `${objetivosHTML}<div class="grid" style="margin-top:16px"><section class="card"><h2>Acumulado</h2><div class="inc" style="margin:4px 0 6px">Ahorros totales<b>${esc(eur(sum(all)))}</b></div><p class="rs">Todo lo apartado desde el principio${(() => {
+  return `${objetivosHTML}<div class="grid" style="margin-top:16px"><section class="card"><h2>Acumulado</h2><div class="inc" style="margin:4px 0 6px">Ahorros totales<b>${esc(eur(sum(all.filter((x) => isConj(x.tipo)))))}</b></div><p class="rs">Colchón y metas desde el principio${(() => {
     const hs = r2(S.huc.reduce((t, h) => t + Math.max(0, estadoHucha(h, today.slice(0, 7)).saldo), 0));
     return hs ? ` · además, ${esc(eur(hs))} reservados en huchas` : '';
-  })()}. ${P.map((p) => esc(p) + ' ' + esc(eur(sum(all.filter((x) => x.quien === p))))).join(' · ')}.</p><div class="cat">${rows.map(([n, v, c]) => `<div class="r" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) max-content"><span>${esc(n)}</span><b style="width:${(v / mx) * 100}%;background:${c}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div></section>
-  <section class="card"><h2>Colchón y metas aportado</h2><div class="kv">${P.map((p) => `<div><span>${p}</span><em>${esc(eur(sum(all.filter((x) => isConj(x.tipo) && x.quien === p))))}</em></div>`).join('')}</div></section></div>
+  })()}. </p><div class="cat">${rows.map(([n, v, c]) => `<div class="r" style="grid-template-columns:minmax(0,11em) minmax(0,1fr) max-content"><span>${esc(n)}</span><b style="width:${(v / mx) * 100}%;background:${c}"></b><em style="font-style:normal;font-weight:600;white-space:nowrap">${esc(eur(v))}</em></div>`).join('')}</div></section>
+  <section class="card"><h2>Colchón y metas aportado</h2><div class="kv">${P.map((p) => `<div><span>${p}</span><em>${esc(eur(sum(all.filter((x) => isConj(x.tipo) && x.quien === p))))}</em></div>`).join('')}</div></section>
+  <section class="card"><h2>Aparte, de cada uno</h2><p class="rs">Ahorro personal e inversión. No cuentan en los ahorros de casa.</p><div class="kv">${P.flatMap((p) => [[`Ahorro personal de ${p}`, 'Personal', p], [`Inversión de ${p}`, 'Inversión', p]]).map(([n, t, p]) => `<div><span>${esc(n)}</span><em>${esc(eur(sum(all.filter((x) => x.tipo === t && x.quien === p))))}</em></div>`).join('')}</div></section></div>
   <h3 class="sec">Últimos ahorros</h3><div class="list">${recent.map((x) => itemRow('aho', x)).join('') || '<p class="empty">Todavía no habéis apuntado ningún ahorro. Usa el botón Ahorro de abajo.</p>'}</div>`;
 }
 

@@ -331,6 +331,20 @@ function renderAho() {
   ];
   const mx = Math.max(1, ...rows.map((r) => r[1]));
   const o = objetivos();
+  const duracion = (n) => {
+    const a = Math.floor(n / 12),
+      m = n % 12,
+      p = [];
+    if (a) p.push(a + (a === 1 ? ' año' : ' años'));
+    if (m) p.push(m + (m === 1 ? ' mes' : ' meses'));
+    return p.join(' y ') || 'este mes';
+  };
+  const estTxt = (ap, faltan) => {
+    const e = estimar(ap, faltan);
+    return e
+      ? `Al ritmo de ${eur(e.porMes)} al mes: ${mLabel(e.mes).toLowerCase()} (${duracion(e.meses)}).${e.base < 3 ? ' Con tan pocos meses apuntados es solo orientativo.' : ''}`
+      : 'Todavía no hay ritmo para calcular cuándo llegaréis.';
+  };
   const goal = (
     title,
     v,
@@ -339,11 +353,12 @@ function renderAho() {
     pc,
     attrs,
     emptyTxt,
+    aportes = [],
   ) => `<button class="card goal ${ok ? 'done' : ''} ${attrs.includes('data-t') ? 'col' : ''}" ${attrs}><div class="head"><h2>${title}</h2>${ok ? '<span class="chip okchip">✓ Conseguida</span>' : ob > 0 ? `<span class="chip">${esc(String(Math.round(pc)))}%</span>` : ''}</div>
-    ${ob > 0 ? `<div class="prog"><i style="width:${pc}%;${ok ? 'background:var(--green)' : ''}"></i></div><div class="rs">${esc(eur(v))} de ${esc(eur(ob))}${ok ? ' · ¡objetivo cumplido!' : ' · faltan ' + esc(eur(r2(ob - v)))}</div>` : `<div class="rs">${emptyTxt}</div>`}</button>`;
+    ${ob > 0 ? `<div class="prog"><i style="width:${pc}%;${ok ? 'background:var(--green)' : ''}"></i></div><div class="rs">${esc(eur(v))} de ${esc(eur(ob))}${ok ? ' · ¡objetivo cumplido!' : ' · faltan ' + esc(eur(r2(ob - v)))}</div>${ok ? '' : `<div class="rs">${esc(estTxt(aportes, r2(ob - v)))}</div>`}` : `<div class="rs">${emptyTxt}</div>`}</button>`;
   const objetivosHTML = `<h3 class="sec" style="margin-top:0">Objetivos</h3><div class="grid">
-    ${goal('Colchón', o.colTotal, o.colObj, o.colOk, o.colPc, 'data-t="aju"', 'Llevas ' + esc(eur(o.colTotal)) + '. Ponle un objetivo total en Ajustes.')}
-    ${o.metas.map((m) => goal(esc(m.nombre), m.v, m.o, m.ok, m.pc, `data-k="met" data-id="${esc(m.id)}"`, 'Sin objetivo')).join('')}
+    ${goal('Colchón', o.colTotal, o.colObj, o.colOk, o.colPc, 'data-t="aju"', 'Llevas ' + esc(eur(o.colTotal)) + '. Ponle un objetivo total en Ajustes.', all.filter((x) => isCol(x.tipo)))}
+    ${o.metas.map((m) => goal(esc(m.nombre), m.v, m.o, m.ok, m.pc, `data-k="met" data-id="${esc(m.id)}"`, 'Sin objetivo', all.filter((x) => x.tipo === 'Metas' && x.meta === m.id))).join('')}
     <button class="card goal add" data-new="met"><div class="head"><h2>+ Nueva meta</h2></div><div class="rs">Casa, viaje, coche… con el dinero que queréis juntar.</div></button>
   </div>${o.sinMeta ? `<p class="rs">Hay ${esc(eur(o.sinMeta))} en Metas sin asignar a ninguna meta. Toca esos ahorros en la lista de abajo para elegir a cuál van.</p>` : ''}`;
   return `${objetivosHTML}<div class="grid" style="margin-top:16px"><section class="card"><h2>Acumulado</h2><div class="inc" style="margin:4px 0 6px">Ahorros totales<b>${esc(eur(sum(all.filter((x) => isConj(x.tipo)))))}</b></div><p class="rs">Colchón y metas desde el principio${(() => {

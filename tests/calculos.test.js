@@ -368,3 +368,15 @@ test('calc: in the current month, expenses whose day has not come yet are not co
   near(a().sale, 1000 + 100 + 40 + 21.79); // no date given: everything counts (as before)
   near(C.calc(e, P, '2026-03', '2026-04-10').sale, 1000 + 100 + 40 + 21.79); // another month: everything counts
 });
+
+test('estimar: months left at the current pace, counted from the first contribution', () => {
+  const ap = [
+    { fecha: '2026-01-05', importe: 100 },
+    { fecha: '2026-03-05', importe: 200 },
+  ];
+  // 300 saved over Jan-Mar (3 months) = 100 a month; 700 left -> 7 months -> October
+  assert.deepEqual(C.estimar(ap, 700, '2026-03'), { porMes: 100, meses: 7, mes: '2026-10', base: 3 });
+  assert.equal(C.estimar(ap, 0, '2026-03'), null); // already reached
+  assert.equal(C.estimar([], 500, '2026-03'), null); // nothing put in yet
+  assert.equal(C.estimar([{ fecha: '2026-03-01', importe: 1 }], 1e9, '2026-03'), null); // more than 100 years
+});

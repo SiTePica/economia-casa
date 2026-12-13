@@ -163,6 +163,21 @@
     );
   }
 
+  // When a goal will be reached at the current pace: what was put in so far, divided by the months since
+  // the first contribution (this month included). `aportes` are {fecha, importe}; `faltan` is what is left.
+  function estimar(aportes, faltan, mesHoy) {
+    if (!(faltan > 0)) return null;
+    const con = aportes.filter((x) => num(x.importe) > 0 && String(x.fecha || '').length >= 7);
+    if (!con.length) return null;
+    const primero = con.map((x) => String(x.fecha).slice(0, 7)).sort()[0],
+      meses = Math.max(1, mdiff(primero, mesHoy) + 1),
+      porMes = sum(con) / meses;
+    if (!(porMes > 0)) return null;
+    const n = Math.ceil(faltan / porMes - 1e-9);
+    if (n > 1200) return null;
+    return { porMes: r2(porMes), meses: n, mes: shift(mesHoy, n), base: meses };
+  }
+
   // Payments that come up in month `m`: the rent, every recurring expense and the huchas that fall due.
   // Sorted by day of the month, with the running total of what the common account has to pay.
   function proximosPagos(estado, m) {
@@ -353,6 +368,7 @@
     estadoHucha,
     duplicado,
     proximosPagos,
+    estimar,
     calc,
   };
 });

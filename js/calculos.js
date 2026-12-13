@@ -338,9 +338,16 @@
       const gastadoCom = r2(G.filter((x) => x.deQuien === 'Común').reduce((t, x) => t + num(x.importe) * sh[p], 0) + (rentPend ? 0 : rent * sh[p]));
       const libre = pers + ocio + ahP + ahI + deuP + hucP + hucC;
       const aPart = (x) => (x.deQuien === p ? aporte(x) : x.deQuien === 'Común' ? aporte(x) * sh[p] : 0);
+      // What goes into the common account is only what the common account pays; a fixed bill that someone pays
+      // from their own money (e.g. their internet) is a commitment of their libre instead (fijoP).
       const aFijos = estado.gas
-        .filter((x) => x.tipo === 'Fijo' && x.categoria !== 'Deudas')
+        .filter((x) => x.tipo === 'Fijo' && x.categoria !== 'Deudas' && x.deQuien === 'Común')
         .reduce((t, x) => t + aPart(x), 0);
+      const fijoP = r2(
+        estado.gas
+          .filter((x) => x.tipo === 'Fijo' && x.categoria !== 'Deudas' && x.deQuien === p)
+          .reduce((t, x) => t + aporte(x), 0),
+      );
       const aDeu = estado.gas
         .filter((x) => x.categoria === 'Deudas' && x.deQuien === 'Común')
         .reduce((t, x) => t + aporte(x) * sh[p], 0);
@@ -365,7 +372,7 @@
         libPres = r2(nom - base - colObj - metObj + otros);
       // The libre first pays what is already committed from it (personal debts, personal saving, investment, huchas);
       // what is left is for spending (personal + ocio).
-      const compro = r2(ahP + ahI + deuP + hucP + hucC - hucOpc),
+      const compro = r2(ahP + ahI + deuP + fijoP + hucP + hucC - hucOpc),
         gasto = r2(pers + ocio),
         paraGastar = r2(libPres - compro),
         // Own payments of this period that have not been charged yet (their day has not arrived): the money is
@@ -436,6 +443,7 @@
         deuP,
         deuC,
         gastadoCom,
+        fijoP,
         hucOpc,
         quedaSiApartas,
       };

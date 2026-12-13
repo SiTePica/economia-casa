@@ -61,7 +61,7 @@ function heroPersona(x, pl) {
     x.metido != null
       ? `<small>Te falta por meter</small><b class="${falta > 0.004 ? '' : 'okc'}">${esc(eur(falta))}</b><span class="rs">${falta > 0.004 ? 'colchón y metas · ' : ''}ya has metido ${esc(eur(x.metido))} en la común</span>`
       : `<small>Tienes que meter este mes</small><b>${esc(eur(meter))}</b><span class="rs">común + colchón + metas</span>`;
-  return `<div class="hero2"><div>${izq}</div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">${esc(ritmo(queda))}</span>${x.pend > 0.004 ? `<span class="rs">Ya descontados ${esc(eur(x.pend))} de pagos tuyos que aún no se han cobrado</span>` : ''}${x.hucOpc > 0.004 ? `<span class="rs">Si además apartas lo previsto de las huchas (${esc(eur(x.hucOpc))}, opcional), te quedarían ${esc(eur(x.quedaSiApartas))}</span>` : ''}</div></div>`;
+  return `<div class="hero2"><div>${izq}</div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b>${x.pend > 0.004 ? `<span class="rs">Ya descontados ${esc(eur(x.pend))} de pagos tuyos por cobrar</span>` : ''}</div></div>`;
 }
 function personCard(p, x) {
   const c = S.cfg,
@@ -134,6 +134,7 @@ function panelPersonal(x, pl) {
       `<div><span><i class="sq" style="background:${color}"></i>${nombre}</span><em>${esc(eur(v))}</em></div>`,
     filas = [
       ['var(--deu)', 'Deudas personales', x.deuP],
+      ['var(--fijo)', 'Fijos tuyos (internet, suscripciones…)', x.fijoP],
       ['var(--ahp)', 'Ahorro personal', x.ahP],
       ['var(--inv)', 'Inversión', x.ahI],
       ['var(--fijo)', 'Huchas ya apartadas', x.hucP + x.hucC - x.hucOpc],

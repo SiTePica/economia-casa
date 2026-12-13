@@ -164,17 +164,19 @@ const viewsList = () => [
 ];
 // Card with the payments of the month (rent, recurring expenses, huchas due) and what the common account must hold.
 function proximosHTML() {
-  const l = proximosPagos(S.mes),
+  const todos = proximosPagos(S.mes),
+    sel = (S.fPagos || []).filter((q) => todos.some((o) => o.quien === q)),
+    l = sel.length ? todos.filter((o) => sel.includes(o.quien)) : todos,
     hoyD = S.mes === curMes() ? parseInt(today.slice(8, 10), 10) : 0,
     hoyPos = hoyD > 0 ? Calculos.posDia(hoyD) : -1,
     pasado = (o) => hoyPos >= 0 && o.dia > 0 && o.pos <= hoyPos;
-  if (!l.length) return '';
+  if (!todos.length) return '';
   const pend = l.filter((o) => !pasado(o)),
     pendTot = r2(pend.reduce((t, o) => t + o.importe, 0)),
-    comun = r2(l.filter((o) => o.quien === 'Común').reduce((t, o) => t + o.importe, 0)),
+    comun = r2(todos.filter((o) => o.quien === 'Común').reduce((t, o) => t + o.importe, 0)),
     tot = r2(l.reduce((t, o) => t + o.importe, 0)),
     pagTot = r2(tot - pendTot),
-    max = Math.max(...l.map((o) => o.importe)),
+    max = Math.max(1, ...l.map((o) => o.importe)),
     col = (q) => (q === P[0] ? 'var(--luis)' : q === P[1] ? 'var(--estela)' : 'var(--fijo)'),
     cuando = (o) => {
       if (!hoyD || !o.dia) return '';
@@ -187,7 +189,7 @@ function proximosHTML() {
   const resumen = hoyD
     ? `<div class="pgres"><div class="t"><span>Pagado <b>${esc(eur(pagTot))}</b></span><span>Por pagar <b>${esc(eur(pendTot))}</b></span></div><div class="pgtot">${l.map((o) => `<i class="${pasado(o) ? 'hecho' : ''}" style="flex:${o.importe};background:${col(o.quien)}" title="${esc(o.nombre)}"></i>`).join('')}</div></div>`
     : '';
-  return `<section class="card ${mh('Los dos')}"><div class="head"><h2>Pagos del mes</h2><span class="rs">${esc(eur(tot))} en total</span></div>${resumen}<div class="plist">${l.map(fila).join('')}</div><div class="evleg"><span><i class="sq" style="background:var(--fijo)"></i>Común</span><span><i class="sq" style="background:var(--luis)"></i>${esc(P[0])}</span><span><i class="sq" style="background:var(--estela)"></i>${esc(P[1])}</span></div><p class="rs">Los pagos programados de la cuenta común suman ${esc(eur(comun))}.</p></section>`;
+  return `<section class="card ${mh('Los dos')}"><div class="head"><h2>Pagos del mes</h2><span class="rs">${esc(eur(tot))} en total</span></div>${resumen}<div class="pfil">${['Común', P[0], P[1]].map((q) => `<button class="fil" data-pf="${esc(q)}" aria-pressed="${sel.includes(q)}"><i class="dot" style="background:${col(q)}"></i>${esc(q)}</button>`).join('')}</div><div class="plist">${l.map(fila).join('')}</div><div class="evleg"><span><i class="sq" style="background:var(--fijo)"></i>Común</span><span><i class="sq" style="background:var(--luis)"></i>${esc(P[0])}</span><span><i class="sq" style="background:var(--estela)"></i>${esc(P[1])}</span></div><p class="rs">Los pagos programados de la cuenta común suman ${esc(eur(comun))}.</p></section>`;
 }
 // Card with the last six months: what came in, what went out and what was saved (colchón + metas).
 function evolucionHTML() {

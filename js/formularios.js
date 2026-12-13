@@ -411,6 +411,14 @@ document.addEventListener('click', (e) => {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
+  const pf = e.target.closest('[data-pf]');
+  if (pf) {
+    const q = pf.dataset.pf,
+      a = S.fPagos || [];
+    S.fPagos = a.includes(q) ? a.filter((y) => y !== q) : [...a, q];
+    render();
+    return;
+  }
   if (e.target.closest('[data-det]')) {
     S.detalle = !S.detalle;
     render();

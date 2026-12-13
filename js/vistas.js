@@ -195,7 +195,7 @@ const hay = (k, x) =>
   );
 function renderMov(r) {
   const f = S.fil;
-  return `<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="in" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar: Spotify, luz, gato…" aria-label="Buscar movimientos" value="${esc(S.q)}"></div>
+  return `<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="in" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar: Spotify, luz, animales…" aria-label="Buscar movimientos" value="${esc(S.q)}"></div>
   <div class="filters">${['Todos', ...P, 'Común'].map((o) => `<button class="fil" data-f="${o}" aria-pressed="${o === f}">${o}</button>`).join('')}</div>
   <div id="movlist">${movList(r)}</div>`;
 }

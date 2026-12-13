@@ -352,3 +352,19 @@ test('calc: comidaReal adds the common Supermercado expenses of the month', () =
   });
   near(C.calc(e, P, '2026-03').comidaReal, 200.5);
 });
+
+test('calc: in the current month, expenses whose day has not come yet are not counted', () => {
+  const e = estado({
+    gas: [
+      { fecha: '2026-03-05', importe: 100, deQuien: 'Ana', tipo: 'Personal', categoria: 'Ocio' },
+      { fecha: '2026-03-20', importe: 40, deQuien: 'Ana', tipo: 'Personal', categoria: 'Ocio' }, // not due yet
+      { recurrente: true, fecha: '2026-01-18', importe: 21.79, deQuien: 'Ana', tipo: 'Personal', categoria: 'Deudas' },
+    ],
+  });
+  const a = (hoy) => C.calc(e, P, '2026-03', hoy);
+  near(a('2026-03-10').sale, 1000 + 100); // rent + the 5th; the 20th and the 18th are still to come
+  near(a('2026-03-10').porVencer, 40 + 21.79);
+  near(a('2026-03-25').sale, 1000 + 100 + 40 + 21.79); // all of it is due by the 25th
+  near(a().sale, 1000 + 100 + 40 + 21.79); // no date given: everything counts (as before)
+  near(C.calc(e, P, '2026-03', '2026-04-10').sale, 1000 + 100 + 40 + 21.79); // another month: everything counts
+});

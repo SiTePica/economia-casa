@@ -194,16 +194,20 @@
   }
 
   // The month `m` for both people: where each salary goes and the household totals.
-  function calc(estado, P, m) {
+  // `hoy` ('YYYY-MM-DD', optional): in the current month, expenses whose day has not arrived yet are not counted.
+  function calc(estado, P, m, hoy) {
     const c = estado.cfg,
       rent = m >= c.desde ? num(c.alquiler) : 0;
-    const G = estado.gas.filter((x) => active(x, m) && !x.hucha);
+    let r_porVencer = 0;
+    const venc = (x) => !hoy || m !== hoy.slice(0, 7) || (parseInt(String(x.fecha).slice(8, 10), 10) || 1) <= parseInt(hoy.slice(8, 10), 10);
+    const G = estado.gas.filter((x) => active(x, m) && !x.hucha && venc(x));
+    r_porVencer = sum(estado.gas.filter((x) => active(x, m) && !x.hucha && !venc(x)));
     const I = estado.ing.filter((x) => inM(x, m));
     const A = estado.aho.filter((x) => inM(x, m));
     const H = estado.huc.map((h) => ({ h, c: cuotaHucha(h, m) })).filter((x) => x.c > 0);
     const extra = sum(I.filter((x) => x.persona === 'Extra'));
     const sh = shares(I, c, P);
-    const r = { rent, G, I, A, H, p: {}, sh };
+    const r = { rent, G, I, A, H, p: {}, sh, porVencer: r2(r_porVencer) };
     // What each one has to put into the common account: rent + common fixed costs + common debts + the
     // estimated food budget. Recurring items count as a steady monthly amount (importe / cada), so a bill
     // that comes every 2 months does not make the transfer jump. The food estimate replaces the real

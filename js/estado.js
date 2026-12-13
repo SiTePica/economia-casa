@@ -3,7 +3,7 @@
 
 // Money logic lives in js/calculos.js (pure and tested); these wrappers pass it the app state.
 const { pad, num, esNumero, r2, sum, sumCuotas, shift, mdiff, inM, cadaN, active, proximo, isCol, isConj } = Calculos;
-const calc = (m) => Calculos.calc(S, P, m);
+const calc = (m) => Calculos.calc(S, P, m, today);
 const objetivos = () => Calculos.objetivos(S);
 const proximosPagos = (m) => Calculos.proximosPagos(S, m);
 const duplicado = (nuevo, id) => Calculos.duplicado(S.gas, nuevo, id);

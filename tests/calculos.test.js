@@ -294,3 +294,14 @@ test('calc: what each one puts in the common account (rent + common fixed + debt
   const r0 = C.calc({ ...e, cfg: { ...cfgBase } }, P, '2026-03');
   near(r0.p.Pablo.meter, 250 + 10 + 10 + 50);
 });
+
+test('calc: when the common account needs more than its share, the libre shrinks by the difference', () => {
+  const nom = (persona, importe) => ({ persona, tipo: 'Nómina', importe, fecha: '2026-03-01' });
+  const e = estado({ cfg: { ...cfgBase, comida: 350 }, ing: [nom('Ana', 1000), nom('Pablo', 1000)] });
+  const r = C.calc(e, P, '2026-03');
+  const a = r.p.Ana;
+  near(a.meter, 675); // 500 rent + 175 food
+  near(a.libPres, 300 - (675 - 500)); // 30 % of the nómina minus what the common account takes over its 50 %
+  // transfer (común + colchón + metas) + libre = the whole income
+  near(a.meter + 100 + 100 + a.libPres, a.ing);
+});

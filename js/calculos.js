@@ -195,6 +195,9 @@
         .reduce((t, x) => t + aporte(x) * sh[p], 0);
       const aComida = comidaEst * sh[p];
       const meter = r2(alq + aFijos + aDeu + aComida);
+      // Libre is what is left after the common account, colchón and metas: if the common account needs more
+      // than its share (pf %), the extra comes out of the libre.
+      const libPres = r2((nom * num(c.pli)) / 100 + otros - Math.max(0, meter - (nom * num(c.pf)) / 100));
       const sobraRaw = ing - fijo - deuP - deuC - pers - ocio - ahCol - ahMet - ahP - ahI - hucP - hucC,
         sobra = r2(sobraRaw);
       let est = 'Bien',
@@ -203,7 +206,7 @@
       else if (meter > r2((nom * c.pf) / 100)) {
         est = 'Fijos por encima del ' + c.pf + '%';
         bad = true;
-      } else if (r2(libre) > r2((nom * num(c.pli)) / 100 + otros)) {
+      } else if (r2(libre) > libPres) {
         est = 'Libre por encima del ' + c.pli + '%';
         bad = true;
       } else if (r2(ahCol) < r2((nom * num(c.pcol)) / 100)) {
@@ -222,6 +225,7 @@
         hucP,
         fijo,
         meter,
+        libPres,
         aFijos: r2(aFijos),
         aDeu: r2(aDeu),
         aComida: r2(aComida),

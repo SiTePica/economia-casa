@@ -34,7 +34,7 @@ function heroPersona(x, pl) {
   const c = S.cfg;
   if (!x.nom) return '';
   const meter = r2(x.meter + pl(c.pcol) + pl(c.pmet)),
-    lib = r2(pl(c.pli) + x.otros),
+    lib = x.libPres,
     queda = r2(lib - x.libre);
   return `<div class="hero2"><div><small>Tienes que meter este mes</small><b>${esc(eur(meter))}</b><span class="rs">común + colchón + metas</span></div><div><small>Te queda para gastar</small><b class="${queda < 0 ? 'over' : 'okc'}">${esc(eur(queda))}</b><span class="rs">de tu libre (${esc(eur(lib))})</span></div></div>`;
 }
@@ -99,7 +99,7 @@ function panelComun(x, pl) {
 }
 function panelPersonal(x, pl) {
   const c = S.cfg,
-    lib = r2(pl(c.pli) + x.otros),
+    lib = x.libPres,
     bar = (color, label, v) =>
       `<div class="mini"><div class="rl"><span><i class="sq" style="background:${color}"></i>${label}</span><em>${esc(eur(v))}</em></div><div class="meter"><i style="width:${lib > 0 ? Math.min(100, (v / lib) * 100) : 0}%;background:${color}"></i></div></div>`;
   return `<div class="tiles">

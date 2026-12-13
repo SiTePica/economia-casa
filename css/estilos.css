@@ -1114,3 +1114,9 @@ main {
 .pg.pasado {
   opacity: 0.45;
 }
+.col2 {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}

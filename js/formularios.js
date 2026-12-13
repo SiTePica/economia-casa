@@ -74,6 +74,7 @@ function renderForm() {
   <div class="chips" id="f-sugs">${sugHTML(d.categoria)}</div>
   <div class="two"><label class="field"><span>Importe (€)</span><input class="in" name="importe" id="f-importe" inputmode="decimal" value="${esc(inp(d.importe))}"></label><label class="field"><span>Fecha</span><input class="in" type="date" name="fecha" id="f-fecha" value="${esc(d.fecha)}"></label></div>
   <div class="field"><span>¿Se repite?</span>${seg('rep', ['Solo este mes', 'Hasta un mes', 'Todos los meses'], d.rep)}</div>
+  <label class="field" id="f-dia" ${d.rep === 'Solo este mes' ? 'hidden' : ''}><span>Día del mes en que se cobra</span><input class="in" name="dia" inputmode="numeric" value="${esc(d.dia || String(d.fecha || '').slice(8, 10).replace(/^0/, ''))}" placeholder="Por ejemplo, 5"><small class="rs">Sirve para saber si ya se ha pagado este mes y para ordenar «Pagos del mes».</small></label>
   <div class="field" id="f-cada" ${d.rep === 'Solo este mes' ? 'hidden' : ''}><span>Cada cuánto os lo pasan</span><div class="seg" role="radiogroup">${CADA.map(([v, l]) => `<label><input type="radio" name="cada" value="${v}" ${String(d.cada || 1) === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div><small class="rs">Se cuenta desde el mes de la fecha. Por ejemplo, el agua cada 2 meses: pon la fecha del último recibo.</small></div>
   <label class="field" id="f-hasta" ${d.rep === 'Hasta un mes' ? '' : 'hidden'}><span>Hasta qué mes (inclusive)</span><input class="in" type="month" name="hasta" value="${esc(d.hasta || '')}"><small class="rs">Empieza en el mes de la fecha y se cuenta hasta este mes incluido.</small></label>
   <div class="field"><span>De quién es</span>${seg('deQuien', [...P, 'Común'], d.deQuien)}</div>
@@ -293,6 +294,8 @@ document.addEventListener('change', (e) => {
     if (h) h.hidden = e.target.value !== 'Hasta un mes';
     const c = $('#f-cada');
     if (c) c.hidden = e.target.value === 'Solo este mes';
+    const dd = $('#f-dia');
+    if (dd) dd.hidden = e.target.value === 'Solo este mes';
   }
   if (e.target.name === 'reparto') {
     S.cfg = { ...S.cfg, reparto: e.target.value === 'A medias' ? 'mitad' : 'nomina' };
@@ -439,6 +442,9 @@ document.addEventListener('submit', async (e) => {
       data.recurrente = fd.rep !== 'Solo este mes';
       data.cada = data.recurrente ? Math.max(1, num(fd.cada) || 1) : 1;
       data.hasta = fd.rep === 'Hasta un mes' ? fd.hasta || '' : '';
+      const dia = parseInt(fd.dia, 10);
+      if (data.recurrente && dia >= 1 && dia <= 31) data.dia = dia;
+      else delete data.dia;
       delete data.rep;
       if (fd.rep === 'Hasta un mes' && !data.hasta) {
         err.textContent = 'Elige hasta qué mes, o marca Todos los meses.';

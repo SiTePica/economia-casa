@@ -205,6 +205,11 @@
 
   // Payments that come up in month `m`: the rent, every recurring expense and the huchas that fall due.
   // Sorted by day of the month, with the running total of what the common account has to pay.
+  // Day of the month an expense is charged: a recurring one can have its own (x.dia); otherwise the day of its date.
+  const diaCobro = (x) => {
+    const d = x.recurrente ? parseInt(x.dia, 10) : NaN;
+    return Math.min(31, Math.max(1, d || parseInt(String(x.fecha).slice(8, 10), 10) || 1));
+  };
   function proximosPagos(estado, m) {
     const c = estado.cfg,
       out = [],
@@ -213,7 +218,7 @@
     for (const x of estado.gas) {
       if (!x.recurrente || x.hucha || !active(x, m)) continue;
       out.push({
-        dia: Math.min(31, Math.max(1, parseInt(String(x.fecha).slice(8, 10), 10) || 1)),
+        dia: diaCobro(x),
         nombre: x.concepto || x.categoria || 'Pago',
         importe: num(x.importe),
         quien: x.deQuien,
@@ -239,7 +244,7 @@
     const c = estado.cfg,
       rent = m >= c.desde ? num(c.alquiler) : 0;
     let r_porVencer = 0;
-    const venc = (x) => !hoy || m !== hoy.slice(0, 7) || (parseInt(String(x.fecha).slice(8, 10), 10) || 1) <= parseInt(hoy.slice(8, 10), 10);
+    const venc = (x) => !hoy || m !== hoy.slice(0, 7) || diaCobro(x) <= parseInt(hoy.slice(8, 10), 10);
     const G = estado.gas.filter((x) => active(x, m) && !x.hucha && venc(x));
     r_porVencer = sum(estado.gas.filter((x) => active(x, m) && !x.hucha && !venc(x)));
     const I = estado.ing.filter((x) => inM(x, m));
@@ -423,6 +428,7 @@
     objetivos,
     cuotaHucha,
     aporteHucha,
+    diaCobro,
     estadoHucha,
     duplicado,
     proximosPagos,

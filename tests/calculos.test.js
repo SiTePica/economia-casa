@@ -399,6 +399,18 @@ test('calc: the libre first pays what is committed (debts, personal saving, huch
   near(a.queda, a.libPres - a.libre);
 });
 
+test('recurring payments can have their own charge day; it decides when they count and where they sit in the month', () => {
+  const g = { id: 'c', concepto: 'Cetelem', importe: 75, fecha: '2026-12-13', recurrente: true, cada: 1, deQuien: 'Común', tipo: 'Fijo', categoria: 'Deudas' };
+  const e = (x) => estado({ gas: [x], cfg: { ...cfgBase, desde: '2027-01' } });
+  assert.equal(C.diaCobro(g), 13);
+  assert.equal(C.diaCobro({ ...g, dia: '5' }), 5);
+  assert.equal(C.diaCobro({ ...g, recurrente: false, dia: 5 }), 13, 'a one-off expense keeps the day of its date');
+  assert.equal(C.proximosPagos(e({ ...g, dia: 5 }), '2026-12')[0].dia, 5);
+  // today is the 8th: charged on the 5th it already counts; on the 13th it does not yet
+  near(C.calc(e({ ...g, dia: 5 }), P, '2026-12', '2026-12-08').porVencer, 0);
+  near(C.calc(e(g), P, '2026-12', '2026-12-08').porVencer, 75);
+});
+
 test('duplicado: same name and amount in the same month is flagged; other month, name or amount is not', () => {
   const g = (o) => ({ id: 'a', concepto: 'Mercadona', importe: 134.73, fecha: '2026-12-12', ...o });
   const lista = [g({})];

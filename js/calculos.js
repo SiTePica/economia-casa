@@ -179,7 +179,7 @@
       let est = 'Bien',
         bad = false;
       if (!nom) est = 'Falta la nómina';
-      else if (r2(fijo) > r2((nom * c.pf) / 100)) {
+      else if (r2(fijo + deuC) > r2((nom * c.pf) / 100)) {
         est = 'Fijos por encima del ' + c.pf + '%';
         bad = true;
       } else if (r2(libre) > r2((nom * num(c.pli)) / 100 + otros)) {

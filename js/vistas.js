@@ -67,7 +67,7 @@ function tile(color, title, real, plan, kind, extra = '') {
 function panelComun(x, pl) {
   const c = S.cfg;
   return `<div class="tiles">
-  ${tile('var(--fijo)', 'Cuenta común', x.fijo, pl(c.pf), 'gasto', `<div class="rs">Incluye ${esc(eur(x.alq))} de alquiler</div>`)}
+  ${tile('var(--fijo)', 'Cuenta común', r2(x.fijo + x.deuC), pl(c.pf), 'gasto', `<div class="rs">Incluye ${esc(eur(x.alq))} de alquiler${x.deuC ? ' y ' + esc(eur(x.deuC)) + ' de deudas conjuntas' : ''}</div>`)}
   ${tile('var(--aho)', 'Colchón', x.ahCol, pl(c.pcol), 'ahorro')}
   ${tile('var(--met)', 'Metas', x.ahMet, pl(c.pmet), 'ahorro')}
   </div>

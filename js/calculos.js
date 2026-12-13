@@ -112,7 +112,8 @@
 
   // Goals: total colchón and named metas.
   function objetivos(estado) {
-    const colTotal = sum(estado.aho.filter((x) => isCol(x.tipo))),
+    // colchonInicial: what was already saved before the app started to record it.
+    const colTotal = sum(estado.aho.filter((x) => isCol(x.tipo))) + num(estado.cfg.colchonInicial),
       colObj = num(estado.cfg.colchonObj);
     const metAho = estado.aho.filter((x) => x.tipo === 'Metas'),
       solo = estado.met.length === 1;
@@ -432,6 +433,22 @@
         quedaAntes = r2(paraGastar - gasto),
         queda = r2(quedaAntes - pend);
       const quedaSiApartas = r2(queda - hucOpc);
+      // Planning view ("do we cover the fixed costs?"): income minus what is fixed for the month (the common account's
+      // share, own fixed bills and debts, huchas). What is left could go to the colchón, once what was already spent on
+      // day-to-day things and put aside is taken off.
+      const deudasPropias = r2(
+        estado.gas.filter((x) => x.categoria === 'Deudas' && x.deQuien === p).reduce((t, x) => t + aporte(x), 0),
+      );
+      const pendVar = r2(
+        sum(estado.gas.filter((x) => active(x, m) && !x.hucha && !venc(x) && x.deQuien === p && x.categoria !== 'Deudas' && (x.tipo === 'Personal' || x.tipo === 'Ocio'))),
+      );
+      const planFijos = r2(meter + fijoP + deudasPropias + hucP + hucC),
+        sobraFijos = r2(ing - planFijos),
+        yaHecho = r2(gasto + ahP + ahI + pendVar),
+        // what could go to the colchón this month in total, what is already there, and what can still be added
+        capColchon = r2(sobraFijos - yaHecho),
+        yaColchon = r2(ahCol + ahMet),
+        seguro = r2(capColchon - yaColchon);
       const sobraRaw = ing - fijo - deuP - deuC - pers - ocio - ahCol - ahMet - ahP - ahI - hucP - hucC,
         sobra = r2(sobraRaw);
       let est = 'Bien',
@@ -495,6 +512,13 @@
         deuC,
         gastadoCom,
         fijoP,
+        ingTot: r2(ing),
+        planFijos,
+        sobraFijos,
+        yaHecho,
+        capColchon,
+        yaColchon,
+        seguro,
         hucOpc,
         quedaSiApartas,
       };
@@ -513,6 +537,23 @@
       (t, x) => t + num(x.importe),
       0,
     );
+    {
+      const t = (k) => r2(P.reduce((a, p) => a + r.p[p][k], 0)),
+        ob = objetivos(estado),
+        seg = t('seguro');
+      r.llegamos = {
+        entra: t('ingTot'),
+        fijos: t('planFijos'),
+        sobra: t('sobraFijos'),
+        yaHecho: t('yaHecho'),
+        cap: t('capColchon'),
+        yaColchon: t('yaColchon'),
+        seguro: seg,
+        colTotal: r2(ob.colTotal),
+        colObj: ob.colObj,
+        meses: t('capColchon') > 0 && ob.colObj > ob.colTotal ? Math.ceil((ob.colObj - ob.colTotal) / t('capColchon')) : null,
+      };
+    }
     r.entra = sum(I);
     r.sale = sum(G) + rent + sumCuotas(H);
     r.ahorro = sum(A);

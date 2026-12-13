@@ -193,6 +193,21 @@ function evolucionHTML() {
   return `<section class="card ${mh('Los dos')}"><div class="head"><h2>Últimos meses</h2></div><div class="evleg"><span><i style="background:var(--fijo)"></i>Entra</span><span><i style="background:var(--coral)"></i>Sale</span><span><i style="background:var(--aho)"></i>Ahorrado</span></div><div class="ev">${cols}</div><p class="rs">${dif === 0 ? 'Ahorráis lo mismo que el mes anterior' : dif > 0 ? 'Ahorráis ' + esc(eur(dif)) + ' más que el mes anterior' : 'Ahorráis ' + esc(eur(-dif)) + ' menos que el mes anterior'} (${esc(eur(a.aho))} frente a ${esc(eur(b.aho))}).</p></section>`;
 }
 const mh = (v) => (S.view === v ? '' : 'mhide');
+function llegamosHTML(r) {
+  const L = r.llegamos;
+  if (!(L.entra > 0)) return '';
+  const ok = L.sobra >= 0,
+    pers = P.map((p) => [p, r.p[p].seguro]).filter(([, v]) => v > 0.004),
+    mes = L.meses != null ? mShort(shift(S.mes, L.meses - 1)) : '';
+  const pc = L.colObj > 0 ? Math.min(100, (L.colTotal / L.colObj) * 100) : 0;
+  return `<section class="card ${mh('Los dos')}"><div class="head"><h2>¿Llegamos este mes?</h2><span class="chip ${ok ? 'okchip' : ''}">${ok ? '✓ Fijos cubiertos' : 'No llegan los fijos'}</span></div>
+  <div class="kv"><div><span>Entra (nóminas y otros)</span><em>${esc(eur(L.entra))}</em></div>
+  <div><span>Fijos del mes (común, vuestros y huchas)</span><em>${esc(eur(L.fijos))}</em></div>
+  <div style="font-weight:700"><span>${ok ? 'Tras los fijos sobran' : 'Tras los fijos faltan'}</span><em class="${ok ? 'okc' : 'over'}">${esc(eur(Math.abs(L.sobra)))}</em></div></div>
+  ${ok ? `<p class="rs">De ahí ya habéis gastado o apartado ${esc(eur(L.yaHecho))} (día a día, ahorro personal y pagos que aún no se han cobrado). Para el colchón este mes podéis destinar en total <b>${esc(eur(Math.max(0, L.cap)))}</b>; ya habéis llevado ${esc(eur(L.yaColchon))}${L.seguro > 0.004 ? ', así que aún podéis añadir <b>' + esc(eur(L.seguro)) + '</b>' + (pers.length ? ' (' + pers.map(([p, v]) => esc(p) + ' ' + esc(eur(v))).join(' · ') + ')' : '') : ', y este mes ya no queda margen para llevar más'}.</p>` : '<p class="rs">Con las nóminas de este mes no llega para los fijos. Revisad qué se puede mover o recortar.</p>'}
+  ${L.colObj > 0 ? `<div class="og" style="margin-top:8px"><div class="t"><span>Colchón</span><em>${esc(eur(L.colTotal))} de ${esc(eur(L.colObj))}</em></div><div class="prog"><i style="width:${pc}%"></i></div><p class="rs">${L.colTotal >= L.colObj ? '✓ Objetivo conseguido.' : L.meses != null ? 'Llevando ' + esc(eur(L.cap)) + ' cada mes, llegaríais en ' + L.meses + (L.meses === 1 ? ' mes' : ' meses') + ' (' + esc(mes) + ').' : 'Este mes no queda margen para acercarse al objetivo.'}</p></div>` : '<p class="rs">Ponle un objetivo al colchón en Ajustes para ver cuánto falta.</p>'}
+  ${ok && r.p[yo()] && r.p[yo()].seguro > 0.004 ? `<button class="btn" id="apuntar-colchon" data-imp="${esc(String(r.p[yo()].seguro))}">Apuntar mi parte en el colchón (${esc(eur(r.p[yo()].seguro))})</button>` : ''}</section>`;
+}
 function renderResumen(r) {
   const cats = {};
   for (const g of r.G) {
@@ -259,6 +274,7 @@ function renderResumen(r) {
   const det = S.detalle ? '' : ' det';
   const btnDet = S.view === 'Los dos' ? `<button class="btn btn-det" data-det="1">${S.detalle ? 'Ocultar detalle' : 'Ver detalle'}</button>` : '';
   return `${pick}${vsel}${aviso}<div class="resumen"><div class="grid">${P.map((p) => personCard(p, r.p[p])).join('')}</div>
+  <div class="grid both">${llegamosHTML(r)}</div>
   <div class="grid both"><section class="card ${mh('Los dos')}${det}"><div class="head"><h2>Los dos</h2></div><div class="kv">
   <div><span>Reparto de comunes</span><em>${P.map((p) => '<span class="ln">' + esc(p) + ' ' + pct(r.sh[p]) + '</span>').join('')}</em></div>
   ${r.sh.modo === 'falta' ? '<p class="rs" style="margin:-4px 0 6px">A medias hasta que estén las dos nóminas del mes.</p>' : ''}
@@ -522,6 +538,7 @@ function renderAju() {
   <label class="field"><span>Colchón % de la nómina</span><input class="in" id="c-pcol" inputmode="decimal" value="${esc(inp(c.pcol))}"></label>
   <label class="field"><span>Metas % de la nómina</span><input class="in" id="c-pmet" inputmode="decimal" value="${esc(inp(c.pmet))}"></label></div>
   <p class="rs">El ahorro personal y la inversión salen del libre de cada uno.</p>
+  <label class="field"><span>Colchón que ya teníais antes de usar la app (€)</span><input class="in" id="c-colchonInicial" inputmode="decimal" value="${esc(inp(c.colchonInicial || ''))}"></label>
   <label class="field"><span>Objetivo total del colchón (€)</span><input class="in" id="c-colchonObj" inputmode="decimal" value="${esc(inp(c.colchonObj || ''))}" placeholder="Por ejemplo, 3 meses de gastos"></label>
   <p class="rs" id="c-sum">${pctMsg()}</p><p class="err" id="c-msg"></p></section>
   <section class="card"><h2>Tu cuenta</h2><p class="rs">Has entrado como <b>${esc(S.email || '')}</b>.</p><p class="rs">Los dos veis los mismos datos al momento. Cada uno entra con su email y su contraseña.</p><div class="acts"><button class="btn" id="logout">Cerrar sesión</button></div></section></div>`;

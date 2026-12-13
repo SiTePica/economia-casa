@@ -393,6 +393,13 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('click', (e) => {
+  const ac = e.target.closest('#apuntar-colchon');
+  if (ac) {
+    openForm('aho');
+    S.form.d = { ...S.form.d, importe: num(ac.dataset.imp), tipo: 'Colchón', quien: yo() };
+    renderForm();
+    return;
+  }
   if (e.target.closest('#bajar-datos')) {
     const copia = Calculos.copiaSeguridad(S, today);
     const url = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' }));

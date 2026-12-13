@@ -575,6 +575,27 @@ test('the backup holds every collection', () => {
   assert.equal(c.fecha, '2026-12-13');
 });
 
+test('"do we cover the fixed costs": what is left goes to the colchón toward its goal', () => {
+  const e = estado({
+    cfg: { ...cfgBase, desde: '2026-12', alquiler: 800, comida: 0, colchonObj: 1000, colchonInicial: 400 },
+    ing: [{ persona: 'Ana', tipo: 'Nómina', importe: 1500, fecha: '2026-12-01' }, { persona: 'Pablo', tipo: 'Nómina', importe: 1500, fecha: '2026-12-01' }],
+    gas: [{ id: 'o', concepto: 'Cena', importe: 100, fecha: '2026-12-05', deQuien: 'Común', tipo: 'Ocio', categoria: 'Comida' }],
+    aho: [{ quien: 'Ana', tipo: 'Colchón', fecha: '2026-12-01', importe: 100 }],
+  });
+  const L = C.calc(e, P, '2026-12', '2026-12-10').llegamos;
+  near(L.entra, 3000);
+  near(L.fijos, 800); // only the rent is fixed
+  near(L.sobra, 2200);
+  near(L.yaHecho, 100); // the dinner (common leisure, half each)
+  near(L.cap, 2100);
+  near(L.yaColchon, 100);
+  near(L.seguro, 2000);
+  near(L.colTotal, 500); // 400 before the app + 100 saved now
+  assert.equal(L.meses, 1); // (1000 - 500) / 2100 -> next month
+  const poco = estado({ cfg: { ...cfgBase, desde: '2026-12', alquiler: 2500 }, ing: [{ persona: 'Ana', tipo: 'Nómina', importe: 1000, fecha: '2026-12-01' }, { persona: 'Pablo', tipo: 'Nómina', importe: 1000, fecha: '2026-12-01' }] });
+  assert.ok(C.calc(poco, P, '2026-12', '2026-12-10').llegamos.sobra < 0);
+});
+
 test('billing periods: cobro on day 10 makes a month run from the 10th to the 9th, named after the month it starts in', () => {
   try {
     C.setDia(10);

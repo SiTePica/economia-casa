@@ -5,7 +5,7 @@ function renderHead(r) {
   $('#hoy').hidden = S.mes === today.slice(0, 7);
   $('#hbig').textContent = eur(P.reduce((s, p) => s + r.p[p].sobraRaw, 0));
   $('#hsub').innerHTML =
-    `<span>Entra ${esc(eur(r.entra))}</span><span>Sale ${esc(eur(r.sale))}</span><span>Ahorrado ${esc(eur(r.ahorro))}</span>`;
+    `<span>Entra ${esc(eur(r.entra))}</span><span>Sale ${esc(eur(r.sale))}</span><span>Ahorrado ${esc(eur(r2(r.colchon + r.metas)))}</span>`;
   document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.t === S.tab));
 }
 
